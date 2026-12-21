@@ -1,3 +1,9 @@
 __pycache__/
 *.pyc
 .DS_Store
+# dotter runtime data (created on first run, never committed)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+uploads/*
+!uploads/.gitkeep

@@ -1,80 +1,97 @@
 # dotter
 
-Project-local install of the [Replica skill pack](https://github.com/Jakeschincariol/replica-skill):
-eleven Claude skills that clone any app, clean-room style. They rebuild what
-an app does (features and flows), never what it owns (its code, logo, copy
-or content).
+**Every sound. No ads. Fully open.**
 
-Installed 2026-12-21 from https://github.com/Jakeschincariol/replica-skill
-at commit `77c9436fb3d18c3d58169efb8caf4fe906b0dc51` (v1.0.0), as plain
-project-local folders under `.claude/skills/` per the upstream README, so
-they are invoked as `/replica-recon` etc. rather than the plugin-namespaced
-`/replica-skill:replica-recon`. The upstream MIT license is preserved at
-`.claude/skills/replica-skill-LICENSE` (Copyright (c) 2026 Jake Schincariol).
+dotter is a 100% open-source music platform (MIT, zero dependencies) that
+combines the three things listeners and artists actually need in one app:
+streaming and discovery, a proper library with playlists and lyrics, and
+instant self-publishing for your own tracks. No ads, no sponsored results,
+no tracking, and no account needed just to listen.
 
-## The eleven skills
+It was built clean-room with the Replica skill pack (see below): the
+*features and flows* of combined streaming/creator services, rebuilt with
+original code, original design, original demo audio and its own name —
+never their catalogues, code, logos or copy.
 
-Run them in order. Each reads what the last one wrote, in a `replica/`
-folder in this project:
+## Features
 
-```
-recon -> architect -> design -> build -> backend -> test -> diff -> entrepreneur -> brand -> launch -> deploy
-```
+- **Listen** — persistent player with seek/volume, shuffle, repeat
+  (off/all/one), a visible play queue, lyrics panel and genre radio.
+  Audio streams with HTTP Range support so seeking is instant.
+- **Discover** — home with quick picks, trending, new releases and fresh
+  uploads; a charts page ranked by plays; search across tracks, artists
+  and playlists; genre browsing.
+- **Your library** — like tracks, build playlists (create, add, remove,
+  shuffle-play), see recently played. Saved on your instance.
+- **Artists** — artist pages with followers, top tracks and releases;
+  follow/unfollow; album pages with ordered tracklists.
+- **Publish** — upload MP3/WAV/OGG/M4A/FLAC (up to 25 MB), add title,
+  artist, genre, description, tags and cover colour, and you are live:
+  track page, stats, comments and search included. Uploads are stored and
+  served exactly as provided — lossless originals stay lossless.
+- **Talk** — comment on any track (comments stamp the playback position
+  and jump-seek when clicked) and repost tracks you love.
+- **Trust** — zero advertising code, zero analytics, zero third-party
+  requests from the page. The stats line on the home page literally reads
+  "0 ads served, ever".
 
-| command | what it does |
-| --- | --- |
-| `/replica-recon` | Reverse-engineers any app: screens, flows, components, data model. |
-| `/replica-architect` | Plans the stack, database schema and API for your clone. |
-| `/replica-design` | Rebuilds the design system as tokens, with your own assets. |
-| `/replica-build` | Rebuilds the app screen by screen from the recon map. |
-| `/replica-backend` | Auth, database, payments and integrations. |
-| `/replica-test` | Clicks through every flow and tests it for bugs. |
-| `/replica-diff` | Compares your clone against the original: parity score + missing list. |
-| `/replica-entrepreneur` | Reads what the app's users hate in real reviews and turns it into fixes + a positioning angle. |
-| `/replica-brand` | Names and rebrands your version so it is yours. |
-| `/replica-launch` | Landing page, pricing and App Store listing. |
-| `/replica-deploy` | Ships it live on your own domain. |
+Built-in demo content: eight original tracks by six fictional artists,
+**synthesised in code** (`scripts/generate_demo_audio.py`) — no samples,
+no recordings, nothing the repo does not have the right to ship.
 
-Any one of them can also be run on its own.
+## Run it
 
-## How to use
-
-Open this repo in Claude Code; the skills in `.claude/skills/` are picked up
-automatically. Start with:
-
-```
-/replica-recon <url of the app you want to clone>
-```
-
-then follow the pipeline above. No Claude Code? Paste any single
-`SKILL.md` at the top of a chat and it runs as a mode (minus the Python
-tools).
-
-The bundled tools are standard-library Python 3.8+; nothing to pip install:
+Needs only Python 3 (3.8+; developed on 3.11). Nothing to install.
 
 ```bash
-python3 .claude/skills/replica-diff/parity.py replica/features.csv
-python3 .claude/skills/replica-diff/imgdiff.py original.png clone.png --out diff.png
-python3 .claude/skills/replica-entrepreneur/reviews.py replica/reviews.csv
-python3 .claude/skills/replica-design/contrast.py replica/design/tokens.json
-python3 .claude/skills/replica-brand/sweep.py . --avoid "Original App"
-python3 .claude/skills/replica-launch/listing.py replica/launch/listing.json
+git clone <this repo> && cd dotter
+python3 server.py
+# open http://localhost:8000
 ```
 
-## Alternatives and updates
+Options: `PORT=8080 python3 server.py`, `DOTTER_DB=/path/to/db.sqlite`.
 
-- As a Claude Code plugin instead (namespaced as
-  `/replica-skill:replica-recon` etc.):
+- Data lives in `data/dotter.db` (SQLite, seeded on first run).
+- Your uploads live in `uploads/` (git-ignored). Backups = copy both.
+- Regenerate the demo audio any time: `python3 scripts/generate_demo_audio.py`
+- Put it on any host that runs Python, behind HTTPS. Before exposing
+  uploads to the whole internet, see the auth/rate-limit roadmap in
+  `replica/backend.md`.
 
-  ```
-  /plugin marketplace add Jakeschincariol/replica-skill
-  /plugin install replica-skill@replica-skill
-  ```
+## Layout
 
-- To update this project-local copy, re-clone upstream and replace the
-  folders:
+```
+server.py            stdlib HTTP server + API (SQLite, uploads, range streaming)
+static/              the web app (index.html, styles.css, app.js, favicon)
+static/demo/         generated demo tracks + manifest.json (seed data)
+scripts/             generate_demo_audio.py (all demo audio is made here)
+replica/             the Replica pipeline trail: recon, schema, design,
+                     brand, fixes, build log, test plan, launch, deploy
+.claude/skills/      the installed Replica skill pack (11 skills)
+```
 
-  ```bash
-  git clone https://github.com/Jakeschincariol/replica-skill.git
-  cp -r replica-skill/replica-* .claude/skills/
-  ```
+## Honest scope
+
+This is a working single-instance MVP: one local profile, no sign-up wall.
+Not yet built (listed, not faked): user accounts, mobile apps/offline mode,
+spatial-audio encoding, ML recommendations, payments/payouts. The feature
+matrix in `replica/features.csv` scores the build at 92.2/100 parity with
+all 14 must-haves done; the misses are exactly those roadmap items.
+
+## Built with the Replica skill pack
+
+The 11 skills in `.claude/skills/` — from
+<https://github.com/Jakeschincariol/replica-skill> (installed 2026-12-21,
+v1.0.0 @ `77c9436`, upstream MIT license preserved at
+`.claude/skills/replica-skill-LICENSE`) — were run in order to produce this
+app: recon → architect → design → build → backend → test → diff →
+entrepreneur (as `replica/fixes.md`, from the product brief) → brand →
+launch → deploy-preflight. Their planning output is the `replica/` folder;
+open this repo in Claude Code and any `/replica-*` command is ready to run
+again (e.g. `/replica-recon` on the next app you want to rebuild).
+
+## License
+
+MIT — see `LICENSE`. Demo tracks are generated by
+`scripts/generate_demo_audio.py` and ship under the same license; anything
+you upload to your own instance is yours.

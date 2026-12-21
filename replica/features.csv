@@ -1,0 +1,34 @@
+feature,area,priority,original,clone,notes
+Play any track instantly from home rows,player,must,yes,yes,"S01/S10 vertical slice: card/row play, persistent player"
+Persistent player with next/previous/shuffle/repeat,player,must,yes,yes,"transport, shuffle, prev/next, repeat off/all/one; Space toggles"
+Seek and volume control,player,must,yes,yes,"range sliders, keyboard adjustable, timeupdate-synced"
+Search tracks artists and playlists,discovery,must,yes,yes,"topbar search over tracks/artists/playlists (title, artist, tags, genre)"
+Home with trending and new releases,discovery,must,yes,yes,"hero, quick picks, trending cards, fresh list, genre chips"
+Charts ranked by plays,discovery,must,yes,yes,Charts view ranked by plays with like counts
+Like tracks and find them in the library,library,must,yes,yes,heart toggles persisted server-side; Liked tab in Library
+Create playlists and add/remove tracks,library,must,yes,yes,"create, add/remove tracks, playlist pages, sidebar quick access"
+Upload your own audio file,creator,must,yes,yes,"dropzone/file picker, 25MB + type validation, preview player"
+Publish with title genre description and tags,creator,must,yes,yes,title/artist/genre/description/tags/visibility/cover hue form
+Artist pages with their tracks and releases,artists,must,yes,yes,"header, followers, top tracks, releases, all tracks"
+Follow artists,artists,must,yes,yes,toggle follow with follower counts
+Comment on tracks,creator,must,yes,yes,"comment thread + composer on track page, empty/long guards"
+Play counts and like counts on every track,stats,must,yes,yes,plays/likes/reposts incremented atomically in SQLite
+Albums with ordered tracklists,albums,should,yes,yes,album pages with ordered tracklists + Play album
+Play queue visible and editable,player,should,yes,yes,"queue drawer: jump, remove, clear, current highlighted"
+Lyrics view for tracks that have lyrics,player,should,yes,yes,player lyrics panel + lyrics block on track page (demo tracks)
+Start a radio from a track (same genre),discovery,should,yes,partial,genre-based radio queue built client-side; no ML personalisation (see could row)
+Repost/share a track,social,should,yes,yes,repost toggle + counts on track page
+Recently played in library,library,should,yes,yes,play_events feed the Library > Recently played tab
+Download a track file,player,should,yes,yes,Download button saves the served audio file
+Genre browsing,discovery,should,yes,yes,genre chips on Home + datalist on upload form
+Accounts with sign in and profiles,onboarding,could,yes,no,post-MVP roadmap; not faked in the UI (see replica/backend.md)
+Offline listening / mobile apps,player,could,yes,no,post-MVP roadmap; not faked in the UI (see replica/backend.md)
+Spatial audio encoding,player,could,yes,no,post-MVP roadmap; not faked in the UI (see replica/backend.md)
+Personalised recommendations (ML),discovery,could,yes,no,post-MVP roadmap; not faked in the UI (see replica/backend.md)
+Timestamped comments at a playback position,social,could,yes,yes,composer stamps current playback position; chip seeks audio
+Lossless original-file playback for uploads,player,could,yes,yes,uploads stored and served byte-for-byte as provided; demo audio is lossless PCM WAV
+Licensed major-label catalogue,catalogue,must,yes,skip,licensed content is not cloneable; dotter ships original demo audio and user uploads
+Ad-supported free tier,monetisation,must,yes,skip,deliberately excluded: no ads ever is the product brief
+Existing services user graph and private APIs,network,must,yes,skip,a network cannot be cloned and private APIs are never used
+Zero ads tracking or sponsored results anywhere,trust,must,no,yes,"no ad code, no analytics, zero third-party requests in the shipped page"
+100 percent open source and self-hostable,trust,must,no,yes,"MIT, zero dependencies; run anywhere with python3 server.py"

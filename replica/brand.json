@@ -1,0 +1,5 @@
+{
+  "avoid": ["Spotify", "SoundCloud", "Apple Music"],
+  "domains": ["open.spotify.com", "soundcloud.com", "music.apple.com"],
+  "colors": ["#1DB954", "#1ED760", "#FF5500", "#FA243C", "#FC3C44"]
+}

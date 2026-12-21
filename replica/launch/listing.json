@@ -1,0 +1,20 @@
+{
+  "avoid": [
+    "Spotify",
+    "SoundCloud",
+    "Apple Music"
+  ],
+  "app_store": {
+    "name": "dotter: Open Music",
+    "subtitle": "No ads. Your uploads live.",
+    "promotional_text": "A fully open music platform: stream, save playlists and publish your own tracks. No ads, no tracking, no account needed just to listen.",
+    "description": "dotter puts streaming, discovery and publishing in one place.\n\nPress play on trending tracks and new releases, follow artists, keep liked songs and playlists in your library, read lyrics, and queue up next.\n\nMake music? Upload a track and it is published instantly on your instance \u2014 with its own page, stats, comments and search tags. Works for bedroom demos and finished releases alike.\n\ndotter is open source (MIT) and runs anywhere:\n- No ads, no sponsored results, no trackers\n- Uploads served exactly as provided (lossless originals stay lossless)\n- Handy shortcut: Space plays and pauses\n\nRun your own instance with one command and the code is yours to read, remix and host.\n\nNote: this is a self-hosted web app. Instances carry the tracks their communities publish; the built-in demo tracks are original audio generated in code.",
+    "keywords": "streaming,upload,playlists,artists,radio,charts,lyrics,player,self-hosted",
+    "whats_new": "dotter opens its doors: streaming, charts, playlists, comments and instant track publishing \u2014 with zero ads."
+  },
+  "google_play": {
+    "title": "dotter: Open Music",
+    "short_description": "Stream and publish music with no ads. Open source and self-hostable.",
+    "full_description": "dotter puts streaming, discovery and publishing in one place. Press play, follow artists, save playlists, read lyrics \u2014 and upload your own tracks to publish them instantly.\n\nNo ads, no sponsored results, no trackers. Open source (MIT), zero dependencies: run your own instance with python3 server.py.\n\nBuilt-in demo tracks are original audio generated in code. Everything else is what listeners publish on their instance."
+  }
+}
