@@ -67,37 +67,10 @@ function coverSVG(obj) {
   const label = (obj && (obj.title || obj.name)) || "";
   const seed = hashStr(label) ^ Math.imul((obj && obj.id) || 0, 2654435761);
   const R = rng32(seed);
-  const c1 = `hsl(${h} 78% 64%)`, c2 = `hsl(${(h + 48) % 360} 82% 56%)`, c3 = `hsl(${(h + 150) % 360} 75% 62%)`;
-  const bg = `hsl(${h} 42% 19%)`;
-  const kind = Math.floor(R() * 4);
-  let inner = "";
-  if (kind === 0) {
-    const cx = 58 + R() * 28, cy = 30 + R() * 18;
-    for (let r = 12; r <= 58; r += 11) {
-      inner += `<circle cx="${cx.toFixed(0)}" cy="${cy.toFixed(0)}" r="${r}" fill="none" stroke="${r % 22 < 11 ? c1 : c3}" stroke-width="5" opacity="${(0.85 - r / 95).toFixed(2)}"/>`;
-    }
-    inner += `<circle cx="${(cx - 22).toFixed(0)}" cy="${(cy + 26).toFixed(0)}" r="7" fill="${c2}"/>`;
-  } else if (kind === 1) {
-    for (let i = 0; i < 7; i++) {
-      const y = 16 + i * 12, amp = 5 + R() * 7, ph = R() * 30;
-      const col = [c1, c2, c3][i % 3];
-      inner += `<path d="M-4 ${y} C 20 ${(y - amp).toFixed(1)}, 40 ${(y + amp).toFixed(1)}, 62 ${y} S 95 ${(y - amp).toFixed(1)}, 106 ${y}" fill="none" stroke="${col}" stroke-width="${3 + R() * 3}" opacity="0.85" transform="translate(0 ${ph - 15})"/>`;
-    }
-  } else if (kind === 2) {
-    const cy = 52 + R() * 12;
-    inner += `<circle cx="50" cy="${cy}" r="24" fill="${c1}"/><circle cx="50" cy="${cy}" r="24" fill="none" stroke="${c2}" stroke-width="4" opacity="0.7" transform="translate(10 -6)"/>`;
-    for (let i = 0; i < 4; i++) {
-      const y = cy + 30 + i * 9;
-      inner += `<rect x="${8 + R() * 10}" y="${y}" width="${84 - R() * 24}" height="4" rx="2" fill="${i % 2 ? c3 : c2}" opacity="0.75"/>`;
-    }
-  } else {
-    for (let i = 0; i < 9; i++) {
-      const bh = 14 + R() * 58, x = 8 + i * 10;
-      inner += `<rect x="${x}" y="${(92 - bh).toFixed(0)}" width="6" height="${bh.toFixed(0)}" rx="3" fill="${[c1, c2, c3][i % 3]}" opacity="0.9"/>`;
-    }
-    inner += `<circle cx="78" cy="18" r="8" fill="${c2}"/>`;
-  }
-  return `<svg class="cover-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="100" height="100" fill="${bg}"/>${inner}<circle cx="18" cy="84" r="26" fill="#ffffff" opacity="0.05"/></svg>`;
+  const gid = "g" + seed.toString(36);
+  const cx = (26 + R() * 48).toFixed(0), cy = (22 + R() * 26).toFixed(0), r = (17 + R() * 20).toFixed(0);
+  const text = esc(String(label || "dotter").toUpperCase().slice(0, 22));
+  return `<svg class="cover-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h} 42% 31%)"/><stop offset="1" stop-color="hsl(${h} 38% 19%)"/></linearGradient></defs><rect width="100" height="100" fill="url(#${gid})"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="hsl(${h} 48% 45%)" opacity=".5"/><circle cx="${cx}" cy="${cy}" r="${(r * 0.62).toFixed(0)}" fill="none" stroke="hsl(${h} 55% 76%)" stroke-width="1.1" opacity=".65"/><text x="50" y="91" text-anchor="middle" font-size="6.4" letter-spacing="1.1" fill="#ffffff" opacity=".9" font-weight="600">${text}</text></svg>`;
 }
 function artSpan(obj, style) {
   return `<span class="art" style="${style || "aspect-ratio:1;display:block;width:100%"}">${coverSVG(obj)}</span>`;
@@ -324,7 +297,7 @@ function genreTiles() {
   return `<div class="tile-grid">${genres.map((g) => {
     const first = state.tracks.find((t) => t.genre === g);
     const h = first ? hueOf(first) : hashStr(g) % 360;
-    return `<button class="btile" style="background:linear-gradient(135deg,hsl(${h} 62% 42%),hsl(${(h + 40) % 360} 58% 32%))" data-action="genre" data-genre="${esc(g)}"><strong>${esc(g)}</strong><span class="btile-art">${coverSVG({ hue: h, title: g, id: hashStr(g) % 89 })}</span></button>`;
+    return `<button class="btile" style="background:hsl(${h} 48% 38%)" data-action="genre" data-genre="${esc(g)}"><strong>${esc(g)}</strong></button>`;
   }).join("")}</div>`;
 }
 function edCard(o) {
@@ -401,15 +374,10 @@ function homeView() {
 
   if (uploads.length) {
     h += secHead("Fresh Uploads") + `<div class="hscroll">${uploads.slice(0, 8).map((t) => trackCard(t, uploads.map((x) => x.id))).join("")}</div>`;
-  } else {
-    h += secHead("Fresh Uploads") + emptyState("Nothing uploaded here yet", "Publish the first track — it gets a page, stats, comments and search tags instantly.",
-      '<div style="margin-top:12px"><button class="pill pill-accent" data-nav="upload">Publish a Track</button></div>');
   }
 
   h += secHead("Your Playlists", { tab: "playlists" }) +
     `<div class="hscroll">${state.playlists.map(playlistCard).join("")}<button class="create-tile" data-action="create-playlist">+ New Playlist</button></div>`;
-
-  h += secHead("Browse", { nav: "browse" }) + genreTiles();
 
   h += `<div class="footer-trust"><span><strong style="color:var(--text)">dotter</strong> · open source (MIT)</span><span>${fmtCount(st.tracks || state.tracks.length)} songs</span><span>${fmtCount(st.artists || state.artists.length)} artists</span><span>${fmtCount(st.plays || 0)} plays</span><span>0 ads served, ever</span><button data-nav="about">How dotter works</button></div>`;
   return h;
@@ -430,7 +398,7 @@ function radioView() {
     const artists = [...new Set(tracks.map((t) => t.artist_name))].slice(0, 3).join(" · ");
     const obj = { hue: hueOf(tracks[0]), title: g + " Radio", id: hashStr(g) % 997 };
     return `<div style="display:flex;align-items:center;gap:16px;padding:13px 6px;border-bottom:1px solid var(--hairline)">
-      <button class="thumb" style="width:58px;height:58px;border-radius:10px;overflow:hidden;flex:none" data-action="play-genre" data-genre="${esc(g)}" aria-label="Play ${esc(g)} Radio">${coverSVG(obj)}<span class="thumb-play">${ICON.play}</span></button>
+      <button class="thumb" style="width:58px;height:58px;border-radius:10px;overflow:hidden;flex:none;position:relative;display:block" data-action="play-genre" data-genre="${esc(g)}" aria-label="Play ${esc(g)} Radio">${coverSVG(obj)}<span class="thumb-play">${ICON.play}</span></button>
       <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:17px">${esc(g)} Radio</div><div class="muted small">${esc(artists)} · ${tracks.length} songs, non-stop</div></div>
       <button class="pill pill-accent btn-sm" data-action="play-genre" data-genre="${esc(g)}">${ICON.play} Play</button></div>`;
   };
@@ -457,7 +425,6 @@ function searchView(q) {
   if (!tracks.length && !artists.length && !albs.length && !pls.length) {
     h += emptyState("No results for that yet", "Try a shorter word or a genre like “ambient” — or publish it yourself.",
       '<div style="margin-top:12px"><button class="pill pill-accent" data-nav="upload">Publish a Track</button></div>');
-    h += secHead("Browse") + genreTiles();
     return h;
   }
   if (tracks.length) h += secHead("Songs") + listHead() +
@@ -465,7 +432,6 @@ function searchView(q) {
   if (artists.length) h += secHead("Artists") + `<div class="hscroll">${artists.map(artistCard).join("")}</div>`;
   if (albs.length) h += secHead("Albums") + `<div class="hscroll">${albs.map(albumCard).join("")}</div>`;
   if (pls.length) h += secHead("Playlists") + `<div class="hscroll">${pls.map(playlistCard).join("")}</div>`;
-  h += secHead("Browse") + genreTiles();
   return h;
 }
 
@@ -514,7 +480,7 @@ async function trackView(id) {
         <div class="entity-sub">
           <button data-action="open-artist" data-id="${t.artist_id}"><strong>${esc(t.artist_name)}</strong></button>
           ${album ? `<span class="dot">•</span><button data-action="open-album" data-id="${album.id}">${esc(album.title)}</button>` : ""}
-          <span class="dot">•</span><span>${fmtCount(t.plays)} plays</span><span class="dot">•</span><span>${fmtTime(t.duration_sec)}</span>
+          <span class="dot">•</span><span>${fmtCount(t.plays)} plays</span><span class="dot">•</span><span>${fmtCount(t.likes)} likes</span><span class="dot">•</span><span>${fmtTime(t.duration_sec)}</span>
         </div>
         <div class="entity-badges"><span class="badge">${esc(t.genre)}</span><span class="badge badge-lossless">Lossless original file</span><span class="badge badge-demo">${t.is_demo ? "Demo track" : "Community upload"}</span>${(t.tags_list || []).map((tg) => `<span class="badge badge-demo">${esc(tg)}</span>`).join("")}</div>
         ${t.description ? `<p class="entity-desc">${esc(t.description)}</p>` : ""}
@@ -523,8 +489,8 @@ async function trackView(id) {
     <div class="entity-actions">
       <button class="pill pill-accent" data-action="play" data-id="${t.id}" data-list="${genreIds}">${ICON.play} Play</button>
       <button class="pill pill-light" data-action="shuffle-play" data-list="${genreIds}">${ICON.shuffle} Shuffle</button>
-      <button class="pill pill-light${t.liked ? " is-on" : ""}" data-action="like" data-id="${t.id}" aria-pressed="${!!t.liked}">${ICON.heart} ${t.liked ? "Liked" : "Like"} · ${fmtCount(t.likes)}</button>
-      <button class="pill pill-light${t.reposted ? " is-on" : ""}" data-action="repost" data-id="${t.id}" aria-pressed="${!!t.reposted}">${ICON.repost} Repost · ${fmtCount(t.reposts)}</button>
+      <button class="icon-btn like-btn${t.liked ? " is-on" : ""}" data-action="like" data-id="${t.id}" aria-label="Like" aria-pressed="${!!t.liked}" title="Like">${ICON.heart}</button>
+      <button class="icon-btn${t.reposted ? " is-on" : ""}" data-action="repost" data-id="${t.id}" aria-label="Repost" aria-pressed="${!!t.reposted}" title="Repost">${ICON.repost}</button>
       <button class="circle-outline" data-action="radio" data-id="${t.id}" aria-label="Start radio from this song" title="Radio">${ICON.radio}</button>
       <button class="circle-outline" data-action="add-playlist" data-id="${t.id}" aria-label="Add to playlist" title="Add to Playlist">${ICON.plus}</button>
       <a class="circle-outline" href="${esc(t.audio_path)}" download aria-label="Download audio" title="Download" style="text-decoration:none">${ICON.download}</a>

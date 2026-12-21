@@ -60,3 +60,21 @@ remain dotter's own. jsdom DOM test: editorial cards, shelves, play ->
 queue, lyrics, track/artist/album pages, Browse, Radio stations and
 Library tabs (incl. sidebar highlighting) all render/interact, zero JS
 errors.
+
+## Cleaner pass (2026-12-21, v4)
+
+Feedback: v3 still looked machine-generated and elements overlapped at
+preview widths. Fixes: (1) cover art is now one calm tonal system — a
+single-hue gradient, one soft ring, small-caps title text — replacing the
+multi-hue generative patterns; (2) genre tiles are flat solid colour (no
+rotated peek-art), and tiles now live only on Browse, not Listen Now or
+search; track headers use Play/Shuffle pills plus quiet icon buttons
+instead of four competing pills; the fake "verified" badge is gone;
+empty Fresh Uploads block removed from home. (3) Overlap fixes:
+`overflow-x:clip` on the page, sidebar height excludes the player band,
+the mobile sidebar is a floating panel that ends above the player
+(z-index below it), entity artwork is `min(268px,52vw)` with aspect-ratio
+and stacks under 860px, editorial cards are width-relative, the player
+drops only its volume slider at <=1000px (queue/lyrics stay reachable,
+smaller transport at <=560px), row actions are always visible on touch.
+jsdom re-test: home, play/queue, track header, Browse — zero JS errors.
