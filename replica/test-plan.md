@@ -36,3 +36,12 @@ before any public launch (see bugs.md).
 - parity.py on `replica/features.csv` — 92.2/100, must-haves 14/14.
 - listing.py on `replica/launch/listing.json` — 0 errors expected.
 - sweep.py with `replica/brand.json` — clean expected (shipped code only).
+
+## UI overhaul regression (2026-12-21)
+
+jsdom DOM test against the running server (fetch injected, since jsdom has
+none): greeting home renders (6 wide cards, 23 shelf cards, 6 genre tiles,
+3 sidebar playlists); play sets the player + 8-item queue + cover art;
+track/artist heroes, search top-result, charts (8 rows), library tabs,
+lyrics panel (4 lines) and queue drawer all render; zero JS errors after
+hardening `audio.play()` for environments where it returns undefined.

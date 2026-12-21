@@ -25,3 +25,21 @@ recommendations — listed honestly in features.csv, not faked in the UI).
 Harder than expected: getting browser audio seeking right needed HTTP Range
 support (206) in a stdlib-only server; upload handling needed a size cap and
 extension allow-list validated on the server, not just the client.
+
+## UI overhaul (2026-12-21, second pass)
+
+User feedback: the first UI read as a generic landing page, not a streaming
+app. Rebuilt the frontend to streaming-app patterns (still clean-room and
+still dotter's own brand/palette): black shell with two sidebar panels
+(nav + Your Library with artwork thumbnails), translucent topbar with
+back/forward and pill search, time-based greeting with wide recent cards,
+horizontal shelves with scroll arrows (Made For You mixes, trending, new
+releases, playlists), "Top result + Songs" search layout, genre browse
+tiles, big gradient entity headers for artist/album/playlist/track,
+full-height queue rail, full-screen lyrics with line highlighting and a
+white-accent player bar. Cover art is now generated abstract SVG per item
+(no letter tiles, no external images). Verified with a jsdom DOM run
+(injected fetch): home/search/charts/library/track/artist rendering,
+play -> queue -> player, lyrics and queue drawer all pass with zero JS
+errors. Tokens updated to the black/charcoal system (contrast: 13 pairs,
+0 AA failures).

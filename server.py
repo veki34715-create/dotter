@@ -337,7 +337,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(p, cache="public, max-age=86400") if p else self.send_json({"error": "not found"}, 404)
         if path.startswith("/static/"):
             p = self.safe_join(STATIC_DIR, path[len("/static/"):])
-            return self.send_file(p) if p else self.send_json({"error": "not found"}, 404)
+            return self.send_file(p, cache="no-store") if p else self.send_json({"error": "not found"}, 404)
         if path == "/favicon.svg":
             p = os.path.join(STATIC_DIR, "favicon.svg")
             return self.send_file(p, "image/svg+xml") if os.path.isfile(p) else self.send_json({"error": "not found"}, 404)

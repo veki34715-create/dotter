@@ -12,14 +12,16 @@ const state = {
 };
 const ICON = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></svg>',
   heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.5-9-9c-1.2-2.8.6-6 3.8-6C9 5 10.6 6.2 12 8c1.4-1.8 3-3 5.2-3 3.2 0 5 3.2 3.8 6-2 4.5-9 9-9 9z"/></svg>',
   repost: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M4 20h16"/></svg>',
   radio: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M6 18a9 9 0 0 1 0-12M18 6a9 9 0 0 1 0 12"/></svg>',
+  shuffle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4l10 12h2m0 0-3-3m3 3-3 3M20 6h-4l-2.5 3M4 18h4l2.5-3"/></svg>',
   x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  music: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></svg>',
+  chevL: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg>',
+  chevR: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg>',
 };
 
 function esc(s) {
@@ -28,8 +30,7 @@ function esc(s) {
 }
 function fmtTime(sec) {
   sec = Math.max(0, Math.floor(sec || 0));
-  const m = Math.floor(sec / 60), s = sec % 60;
-  return m + ":" + String(s).padStart(2, "0");
+  return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
 }
 function fmtCount(n) {
   n = Number(n || 0);
@@ -39,11 +40,69 @@ function fmtCount(n) {
 }
 function initials(name) {
   const parts = String(name || "?").trim().split(/\s+/).filter(Boolean);
-  return (parts[0] ? parts[0][0] : "?") + (parts[1] ? parts[1][0] : "");
+  return ((parts[0] && parts[0][0]) || "?") + ((parts[1] && parts[1][0]) || "");
 }
-function coverBg(hue) {
-  const h = Number(hue == null ? 262 : hue) % 360;
-  return "background:linear-gradient(140deg,hsl(" + h + " 72% 46%),hsl(" + ((h + 55) % 360) + " 78% 30%))";
+function hashStr(str) {
+  let h = 2166136261;
+  const s = String(str || "");
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+function hueOf(obj) {
+  if (obj && obj.hue != null) return Number(obj.hue) % 360;
+  const label = obj ? (obj.title || obj.name || obj.genre || "") : "";
+  return hashStr(label) % 360;
+}
+function rng32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/* Generated abstract cover art: deterministic per item, no external images,
+   no borrowed artwork. Four families: orbit rings, waves, horizon, bars. */
+function coverSVG(obj) {
+  const h = hueOf(obj);
+  const label = (obj && (obj.title || obj.name)) || "";
+  const seed = hashStr(label) ^ Math.imul((obj && obj.id) || 0, 2654435761);
+  const R = rng32(seed);
+  const c1 = `hsl(${h} 78% 64%)`, c2 = `hsl(${(h + 48) % 360} 82% 56%)`, c3 = `hsl(${(h + 150) % 360} 75% 62%)`;
+  const bg = `hsl(${h} 42% 19%)`;
+  const kind = Math.floor(R() * 4);
+  let inner = "";
+  if (kind === 0) {
+    const cx = 58 + R() * 28, cy = 30 + R() * 18;
+    for (let r = 12; r <= 58; r += 11) {
+      inner += `<circle cx="${cx.toFixed(0)}" cy="${cy.toFixed(0)}" r="${r}" fill="none" stroke="${r % 22 < 11 ? c1 : c3}" stroke-width="5" opacity="${(0.85 - r / 95).toFixed(2)}"/>`;
+    }
+    inner += `<circle cx="${(cx - 22).toFixed(0)}" cy="${(cy + 26).toFixed(0)}" r="7" fill="${c2}"/>`;
+  } else if (kind === 1) {
+    for (let i = 0; i < 7; i++) {
+      const y = 16 + i * 12, amp = 5 + R() * 7, ph = R() * 30;
+      const col = [c1, c2, c3][i % 3];
+      inner += `<path d="M-4 ${y} C 20 ${(y - amp).toFixed(1)}, 40 ${(y + amp).toFixed(1)}, 62 ${y} S 95 ${(y - amp).toFixed(1)}, 106 ${y}" fill="none" stroke="${col}" stroke-width="${3 + R() * 3}" opacity="0.85" transform="translate(0 ${ph - 15})"/>`;
+    }
+  } else if (kind === 2) {
+    const cy = 52 + R() * 12;
+    inner += `<circle cx="50" cy="${cy}" r="24" fill="${c1}"/><circle cx="50" cy="${cy}" r="24" fill="none" stroke="${c2}" stroke-width="4" opacity="0.7" transform="translate(10 -6)"/>`;
+    for (let i = 0; i < 4; i++) {
+      const y = cy + 30 + i * 9;
+      inner += `<rect x="${8 + R() * 10}" y="${y}" width="${84 - R() * 24}" height="4" rx="2" fill="${i % 2 ? c3 : c2}" opacity="0.75"/>`;
+    }
+  } else {
+    for (let i = 0; i < 9; i++) {
+      const bh = 14 + R() * 58, x = 8 + i * 10;
+      inner += `<rect x="${x}" y="${(92 - bh).toFixed(0)}" width="6" height="${bh.toFixed(0)}" rx="3" fill="${[c1, c2, c3][i % 3]}" opacity="0.9"/>`;
+    }
+    inner += `<circle cx="78" cy="18" r="8" fill="${c2}"/>`;
+  }
+  return `<svg class="cover-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="100" height="100" fill="${bg}"/>${inner}<circle cx="18" cy="84" r="26" fill="#ffffff" opacity="0.05"/></svg>`;
+}
+function artSpan(obj, style) {
+  return `<span class="art" style="${style || "aspect-ratio:1;display:block;width:100%"}">${coverSVG(obj)}</span>`;
 }
 async function api(path, opts) {
   const res = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
@@ -62,9 +121,11 @@ const trackById = (id) => state.tracks.find((t) => t.id === Number(id));
 const artistById = (id) => state.artists.find((a) => a.id === Number(id));
 const albumById = (id) => state.albums.find((a) => a.id === Number(id));
 const playlistById = (id) => state.playlists.find((p) => p.id === Number(id));
-const isPlaying = (id) => state.currentId === Number(id) && !audio.paused;
 function eqHtml(id) {
   return state.currentId === Number(id) ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' : "";
+}
+function heroGradient(hue) {
+  return `background:linear-gradient(180deg,hsl(${hue} 48% 30%) 0%,hsl(${hue} 42% 17%) 58%,#121212 100%)`;
 }
 
 /* -------------------------------------------------------------- player */
@@ -87,21 +148,25 @@ function loadTrack(id, autoplay) {
   updatePlayerUI();
   renderQueue();
   if (autoplay) {
-    audio.play().then(recordPlay).catch(() => toast("Could not play that track — the file may be unreachable."));
+    playAudio().then(recordPlay).catch(() => toast("Could not play that track — the file may be unreachable."));
   }
   if (!$("#lyrics-panel").hidden) updateLyrics();
+}
+function playAudio() {
+  try { const r = audio.play(); return (r && typeof r.catch === "function") ? r : Promise.resolve(); }
+  catch (e) { return Promise.resolve(); }
 }
 function recordPlay() {
   if (state.recorded || !state.currentId) return;
   state.recorded = true;
   const id = state.currentId;
   api("/api/tracks/" + id + "/play", { method: "POST", body: "{}" })
-    .then((d) => { const t = trackById(id); if (t && d) { t.plays = d.plays; t.likes = d.likes; } })
+    .then((d) => { const t = trackById(id); if (t && d) t.plays = d.plays; })
     .catch(() => {});
 }
 function nextTrack(manual) {
   if (!state.queue.length) return;
-  if (state.repeat === 2 && !manual) { audio.currentTime = 0; audio.play(); return; }
+  if (state.repeat === 2 && !manual) { audio.currentTime = 0; playAudio(); return; }
   let idx;
   if (state.shuffle && state.queue.length > 1) {
     do { idx = Math.floor(Math.random() * state.queue.length); } while (idx === state.qIndex);
@@ -126,7 +191,7 @@ function togglePlay() {
     playContext(state.tracks.slice().sort((a, b) => b.plays - a.plays).map((t) => t.id), null);
     return;
   }
-  if (audio.paused) audio.play().then(recordPlay).catch(() => {});
+  if (audio.paused) playAudio().then(recordPlay).catch(() => {});
   else audio.pause();
 }
 function setPlayIcon(playing) {
@@ -135,14 +200,19 @@ function setPlayIcon(playing) {
   refreshPlayingClasses();
 }
 function refreshPlayingClasses() {
-  $$(".track-row").forEach((r) => r.classList.toggle("is-playing-row", Number(r.dataset.trackId) === state.currentId && !audio.paused));
-  $$(".track-card").forEach((r) => r.classList.toggle("is-playing", Number(r.dataset.trackId) === state.currentId));
+  const playing = !audio.paused;
+  $$(".trow").forEach((r) => {
+    const cur = Number(r.dataset.trackId) === state.currentId;
+    r.classList.toggle("is-current-row", cur);
+    const rank = $(".rank", r);
+    if (rank) rank.innerHTML = cur && playing ? '<span class="eq" aria-label="Playing"><i></i><i></i><i></i><i></i></span>' : (r.dataset.rank || "");
+  });
+  $$(".tcard").forEach((r) => r.classList.toggle("is-playing", Number(r.dataset.trackId) === state.currentId));
 }
 function updatePlayerUI() {
   const t = trackById(state.currentId);
   if (!t) return;
-  $("#player-cover").style.cssText = coverBg(t.hue);
-  $("#player-cover").innerHTML = "<span>" + esc(initials(t.title)) + "</span>";
+  $("#player-cover").innerHTML = coverSVG(t);
   $("#player-title-btn").textContent = t.title;
   $("#player-artist").textContent = t.artist_name;
   const likeBtn = $("#player-like");
@@ -156,133 +226,198 @@ function updatePlayerUI() {
 }
 function paintRange(input) {
   const pct = input.max ? (input.value / input.max) * 100 : 0;
-  input.style.background = "linear-gradient(to right,#8F7BFF " + pct + "%,#2A2A3E " + pct + "%)";
+  input.style.background = "linear-gradient(to right,#ffffff " + pct + "%,#4d4d4d " + pct + "%)";
 }
 function updateLyrics() {
   const t = trackById(state.currentId);
+  const panel = $("#lyrics-panel");
   const body = $("#lyrics-body");
-  if (!t) { body.textContent = "Play a track that has lyrics and they will appear here."; return; }
-  $("#lyrics-title").textContent = t.title + " — lyrics";
-  body.textContent = t.lyrics && t.lyrics.trim() ? t.lyrics : "No lyrics for this one yet. Uploads keep exactly the audio you publish.";
+  if (!t) { body.innerHTML = '<span class="lyrics-empty">Play a track that has lyrics and they will appear here, big.</span>'; return; }
+  $("#lyrics-title").textContent = t.title + " · " + t.artist_name;
+  panel.style.background = `linear-gradient(180deg,hsl(${hueOf(t)} 45% 24%),#0B1026 75%)`;
+  if (!t.lyrics || !t.lyrics.trim()) {
+    body.innerHTML = '<span class="lyrics-empty">No lyrics for this one yet. Uploads keep exactly the audio you publish.</span>';
+    return;
+  }
+  body.innerHTML = t.lyrics.split("\n").map((line) =>
+    line.trim() ? `<span class="lyr-line">${esc(line)}</span>` : '<span class="lyr-blank"></span>').join("");
+  highlightLyrics();
+}
+function highlightLyrics() {
+  const panel = $("#lyrics-panel");
+  if (panel.hidden || !audio.duration) return;
+  const lines = $$(".lyr-line", panel);
+  if (!lines.length) return;
+  const idx = Math.min(lines.length - 1, Math.floor((audio.currentTime / audio.duration) * lines.length));
+  lines.forEach((el, i) => {
+    el.classList.toggle("is-active", i === idx);
+    el.classList.toggle("is-sung", i < idx);
+  });
+  if (lines[idx]) panel.scrollTo({ top: Math.max(0, lines[idx].offsetTop - panel.clientHeight / 2 + 70), behavior: "smooth" });
 }
 
 /* -------------------------------------------------------------- render helpers */
 function trackCard(t, listIds) {
   const list = (listIds || state.tracks.map((x) => x.id)).join(",");
-  return '<article class="track-card' + (state.currentId === t.id ? " is-playing" : "") + '" data-track-id="' + t.id + '">' +
-    '<button class="cover" style="' + coverBg(t.hue) + '" data-action="play" data-id="' + t.id + '" data-list="' + list + '" aria-label="Play ' + esc(t.title) + '">' +
-    '<span class="initials">' + esc(initials(t.title)) + "</span>" +
-    '<span class="card-play">' + ICON.play + "</span></button>" +
-    '<button class="card-title" data-action="open-track" data-id="' + t.id + '">' + esc(t.title) + eqHtml(t.id) + "</button>" +
-    '<div><button class="card-artist artist-link" data-action="open-artist" data-id="' + t.artist_id + '">' + esc(t.artist_name) + "</button></div>" +
-    '<div class="small muted">' + fmtCount(t.plays) + " plays · " + esc(t.genre) + "</div></article>";
+  return `<article class="tcard${state.currentId === t.id ? " is-playing" : ""}" data-track-id="${t.id}">
+    <button class="art-wrap" data-action="play" data-id="${t.id}" data-list="${list}" aria-label="Play ${esc(t.title)} by ${esc(t.artist_name)}">
+      ${artSpan(t)}<span class="art-play">${ICON.play}</span></button>
+    <button class="tcard-title" data-action="open-track" data-id="${t.id}">${esc(t.title)}${eqHtml(t.id)}</button>
+    <button class="tcard-sub" data-action="open-artist" data-id="${t.artist_id}">${esc(t.artist_name)}</button>
+    <div class="tcard-meta">${fmtCount(t.plays)} plays</div></article>`;
+}
+function wideCard(t, listIds) {
+  const list = (listIds || state.tracks.map((x) => x.id)).join(",");
+  return `<button class="wide-card" data-action="play" data-id="${t.id}" data-list="${list}" aria-label="Play ${esc(t.title)}">
+    <span class="art" style="width:64px;height:64px;flex:none">${coverSVG(t)}</span>
+    <span class="wc-meta"><span class="wc-title">${esc(t.title)}</span><span class="wc-sub">${esc(t.artist_name)} · ${esc(t.genre)}</span></span>
+    <span class="wide-play">${ICON.play}</span></button>`;
 }
 function trackRow(t, rank, listIds, opts) {
   opts = opts || {};
   const list = (listIds || state.tracks.map((x) => x.id)).join(",");
-  const playing = state.currentId === t.id && !audio.paused;
-  return '<div class="track-row' + (playing ? " is-playing-row" : "") + '" data-track-id="' + t.id + '">' +
-    '<span class="rank">' + (playing ? '<span class="eq" aria-label="Playing"><i></i><i></i><i></i><i></i></span>' : esc(rank != null ? rank : "")) + "</span>" +
-    '<span style="min-width:0"><button class="t-title" data-action="play" data-id="' + t.id + '" data-list="' + list + '" style="max-width:100%">' + esc(t.title) + '</button>' +
-    '<div class="t-artist"><button class="artist-link" data-action="open-artist" data-id="' + t.artist_id + '">' + esc(t.artist_name) + "</button></div></span>" +
-    '<span class="num hide-m">' + fmtCount(t.plays) + " plays</span>" +
-    '<span class="num hide-m">' + fmtTime(t.duration_sec) + "</span>" +
-    '<span class="row-actions">' +
-    '<button class="icon-btn like-btn' + (t.liked ? " is-on" : "") + '" data-action="like" data-id="' + t.id + '" data-track-id="' + t.id + '" aria-label="Like ' + esc(t.title) + '" aria-pressed="' + !!t.liked + '">' + ICON.heart + "</button>" +
-    (opts.removable ? '<button class="icon-btn" data-action="remove-from-playlist" data-pid="' + opts.pid + '" data-id="' + t.id + '" aria-label="Remove from playlist">' + ICON.x + "</button>" : "") +
-    "</span></div>";
+  const cur = state.currentId === t.id;
+  const albumCell = t.album_id && albumById(t.album_id)
+    ? `<button class="tal hide-m" data-action="open-album" data-id="${t.album_id}">${esc(albumById(t.album_id).title)}</button>`
+    : `<span class="tal hide-m">${esc(t.genre)}</span>`;
+  return `<div class="trow${cur ? " is-current-row" : ""}" data-track-id="${t.id}" data-rank="${rank != null ? rank : ""}">
+    <span class="rank">${cur && !audio.paused ? '<span class="eq" aria-label="Playing"><i></i><i></i><i></i><i></i></span>' : esc(rank != null ? rank : "")}</span>
+    <span class="tmain"><button class="tt" data-action="play" data-id="${t.id}" data-list="${list}">${esc(t.title)}</button>
+    <span class="ta"><button data-action="open-artist" data-id="${t.artist_id}">${esc(t.artist_name)}</button></span></span>
+    ${albumCell}
+    <span class="num hide-m">${fmtCount(t.plays)}</span>
+    <span class="num">${fmtTime(t.duration_sec)}</span>
+    <span class="row-actions">
+      <button class="icon-btn like-btn${t.liked ? " is-on" : ""}" data-action="like" data-id="${t.id}" aria-label="Like ${esc(t.title)}" aria-pressed="${!!t.liked}">${ICON.heart}</button>
+      ${opts.removable
+        ? `<button class="icon-btn" data-action="remove-from-playlist" data-pid="${opts.pid}" data-id="${t.id}" aria-label="Remove from playlist">${ICON.x}</button>`
+        : `<button class="icon-btn" data-action="add-playlist" data-id="${t.id}" aria-label="Add ${esc(t.title)} to a playlist">${ICON.plus}</button>`}
+    </span></div>`;
+}
+function listHead(albumLabel) {
+  return `<div class="list-head" aria-hidden="true"><span class="r">#</span><span>Title</span><span class="hide-m">${albumLabel || "Album"}</span><span class="r hide-m">Plays</span><span class="r">Time</span><span></span></div>`;
 }
 function albumCard(al) {
-  const artist = artistById(al.artist_id);
-  return '<button class="track-card" data-action="open-album" data-id="' + al.id + '">' +
-    '<span class="cover" style="' + coverBg(al.hue) + '"><span class="initials">' + esc(initials(al.title)) + "</span></span>" +
-    '<span class="card-title">' + esc(al.title) + "</span>" +
-    '<span class="card-artist">' + esc(al.artist_name || (artist && artist.name) || "") + " · " + al.track_count + " tracks</span></button>";
+  return `<article class="tcard">
+    <button class="art-wrap" data-action="open-album" data-id="${al.id}" aria-label="Open album ${esc(al.title)}">${artSpan(al)}</button>
+    <button class="tcard-title" data-action="open-album" data-id="${al.id}">${esc(al.title)}</button>
+    <button class="tcard-sub" data-action="open-artist" data-id="${al.artist_id}">${esc(al.artist_name || "")}</button>
+    <div class="tcard-meta">${al.track_count} songs · Album</div></article>`;
 }
 function playlistCard(p) {
-  return '<button class="track-card" data-action="open-playlist" data-id="' + p.id + '">' +
-    '<span class="cover" style="' + coverBg(p.hue) + '"><span class="initials">' + esc(initials(p.name)) + "</span></span>" +
-    '<span class="card-title">' + esc(p.name) + "</span>" +
-    '<span class="card-artist">' + p.track_count + " tracks" + (p.description ? " · " + esc(p.description) : "") + "</span></button>";
+  return `<article class="tcard">
+    <button class="art-wrap" data-action="open-playlist" data-id="${p.id}" aria-label="Open playlist ${esc(p.name)}">${artSpan(p)}<span class="art-play">${ICON.play}</span></button>
+    <button class="tcard-title" data-action="open-playlist" data-id="${p.id}">${esc(p.name)}</button>
+    <span class="tcard-sub" style="display:block">${esc(p.description || "")}</span>
+    <div class="tcard-meta">${p.track_count} songs</div></article>`;
+}
+function artistCard(a) {
+  const obj = { id: a.id, name: a.name, hue: 262 + (a.id % 5) * 32 };
+  return `<article class="tcard">
+    <button class="art-wrap" data-action="open-artist" data-id="${a.id}" aria-label="Open artist ${esc(a.name)}">${artSpan(obj)}</button>
+    <button class="tcard-title" data-action="open-artist" data-id="${a.id}">${esc(a.name)}</button>
+    <span class="tcard-sub" style="display:block">Artist</span>
+    <div class="tcard-meta">${fmtCount(a.followers)} followers</div></article>`;
+}
+function mixCard(genre, tracks) {
+  const first = tracks[0] || {};
+  const obj = { hue: hueOf(first) || hashStr(genre) % 360, title: genre + " Mix", id: hashStr(genre) % 997 };
+  const artists = [...new Set(tracks.map((t) => t.artist_name))].slice(0, 3).join(" · ");
+  return `<article class="tcard">
+    <button class="art-wrap" data-action="play-genre" data-genre="${esc(genre)}" aria-label="Play your ${esc(genre)} mix">${artSpan(obj)}<span class="art-play">${ICON.play}</span></button>
+    <button class="tcard-title" data-action="play-genre" data-genre="${esc(genre)}">Your ${esc(genre)} Mix</button>
+    <span class="tcard-sub" style="display:block">${esc(artists)}</span>
+    <div class="tcard-meta">${tracks.length} songs · Mix</div></article>`;
+}
+function genreTiles() {
+  const genres = [...new Set(state.tracks.map((t) => t.genre))];
+  return `<div class="tile-grid">${genres.map((g) => {
+    const first = state.tracks.find((t) => t.genre === g);
+    const h = first ? hueOf(first) : hashStr(g) % 360;
+    return `<button class="btile" style="background:linear-gradient(135deg,hsl(${h} 62% 40%),hsl(${(h + 40) % 360} 58% 30%))" data-action="genre" data-genre="${esc(g)}"><strong>${esc(g)}</strong><span class="btile-art">${coverSVG({ hue: h, title: g, id: hashStr(g) % 89 })}</span></button>`;
+  }).join("")}</div>`;
+}
+function secHead(title, sub, rowId, showAllNav) {
+  return `<div class="sec-head"><div><h2>${title}</h2>${sub ? `<p class="sec-sub">${sub}</p>` : ""}</div>` +
+    `<div style="display:flex;gap:14px;align-items:center">` +
+    (rowId ? `<span class="row-nav"><button class="icon-btn" data-action="scroll-row" data-target="${rowId}" data-dir="-1" aria-label="Scroll left">${ICON.chevL}</button><button class="icon-btn" data-action="scroll-row" data-target="${rowId}" data-dir="1" aria-label="Scroll right">${ICON.chevR}</button></span>` : "") +
+    (showAllNav ? `<button class="show-all" data-nav="${showAllNav}">Show all</button>` : "") + `</div></div>`;
 }
 function emptyState(title, text, actionHtml) {
-  return '<div class="empty-state"><strong>' + title + "</strong>" + text + (actionHtml || "") + "</div>";
+  return `<div class="empty-state"><strong>${title}</strong>${text}${actionHtml || ""}</div>`;
 }
-function skeletons(n) {
-  let s = '<div class="card-grid" aria-label="Loading">';
-  for (let i = 0; i < (n || 4); i++) s += '<div class="skel"></div>';
+function skeletons() {
+  let s = '<div class="wide-grid" style="margin-top:18px" aria-label="Loading">';
+  for (let i = 0; i < 6; i++) s += '<div class="skel" style="min-height:64px"></div>';
   return s + "</div>";
 }
 
 /* -------------------------------------------------------------- views */
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 5) return "Good night";
+  if (h < 12) return "Good morning";
+  if (h < 18) return "Good afternoon";
+  return "Good evening";
+}
 function homeView() {
   const st = state.stats || {};
-  const genres = ["All"].concat(Array.from(new Set(state.tracks.map((t) => t.genre))));
   const byPlays = state.tracks.slice().sort((a, b) => b.plays - a.plays);
+  const byPlaysIds = byPlays.map((t) => t.id);
   const fresh = state.tracks.slice().sort((a, b) => b.id - a.id);
   const uploads = state.tracks.filter((t) => !t.is_demo);
-  const quick = byPlays.slice(0, 6);
-  const genreTracks = state.genre === "All" ? [] : state.tracks.filter((t) => t.genre === state.genre);
-  let h = '<section class="hero">' +
-    '<span class="eyebrow">Open · Ad-free · Yours</span>' +
-    "<h1>Hear everything. Upload anything.<br>No ads, ever.</h1>" +
-    '<p class="sub">dotter puts streaming, discovery and publishing in one place — press play, save what you love, publish your own sound. It is open source, so you can read every line and run your own.</p>' +
-    '<div class="hero-actions">' +
-    '<button class="btn btn-primary" data-action="play-any">' + ICON.play + " Play something</button>" +
-    '<button class="btn" data-nav="upload">Upload a track</button></div>' +
-    '<div class="hero-stats">' +
-    '<span class="stat-chip"><strong>' + fmtCount(st.tracks || state.tracks.length) + "</strong>tracks</span>" +
-    '<span class="stat-chip"><strong>' + fmtCount(st.artists || state.artists.length) + "</strong>artists</span>" +
-    '<span class="stat-chip"><strong>' + fmtCount(st.plays || 0) + "</strong>plays</span>" +
-    '<span class="stat-chip"><strong>0</strong>ads served, ever</span></div></section>';
-
-  h += '<div class="tabs" role="group" aria-label="Browse by genre">' +
-    genres.map((g) => '<button class="chip' + (state.genre === g ? " is-active" : "") + '" data-action="genre" data-genre="' + esc(g) + '">' + esc(g) + "</button>").join("") + "</div>";
+  const recentTracks = state.recent.map(trackById).filter(Boolean);
+  const picks = (recentTracks.length >= 3 ? recentTracks : byPlays).slice(0, 6);
+  const genres = [...new Set(state.tracks.map((t) => t.genre))];
+  let h = "";
 
   if (state.genre !== "All") {
-    h += "<h2>" + esc(state.genre) + '</h2><div class="track-list">' +
-      (genreTracks.length ? genreTracks.map((t, i) => trackRow(t, i + 1, genreTracks.map((x) => x.id))).join("") : "") + "</div>" +
-      (genreTracks.length ? "" : emptyState("No " + esc(state.genre) + " tracks yet", "Upload the first one and it shows up here instantly.", ' <div style="margin-top:12px"><button class="btn btn-primary btn-sm" data-nav="upload">Upload a track</button></div>'));
+    const gt = state.tracks.filter((t) => t.genre === state.genre);
+    h += `<div class="sec-head"><div><h2>${esc(state.genre)}</h2><p class="sec-sub">${gt.length} songs on this instance</p></div><button class="pill pill-ghost btn-sm" data-action="genre" data-genre="All">Clear filter</button></div>` +
+      listHead() + `<div class="track-list">${gt.map((t, i) => trackRow(t, i + 1, gt.map((x) => x.id))).join("")}</div>`;
   }
 
-  h += '<div class="row-head"><div><h2>Quick picks</h2><p class="section-hint">Jump straight back in.</p></div></div>' +
-    '<div class="quick-grid">' + quick.map((t) =>
-      '<button class="quick-pick" data-action="play" data-id="' + t.id + '" data-list="' + byPlays.map((x) => x.id).join(",") + '">' +
-      '<span class="cover" style="' + coverBg(t.hue) + '"><span class="initials">' + esc(initials(t.title)) + "</span></span>" +
-      '<span class="quick-meta"><span class="quick-title">' + esc(t.title) + '</span><div class="quick-artist">' + esc(t.artist_name) + " · " + fmtCount(t.plays) + " plays</div></span>" +
-      "</button>").join("") + "</div>";
+  h += `<h1 class="greeting">${greeting()}</h1>` +
+    `<div class="wide-grid">${picks.map((t) => wideCard(t, byPlaysIds)).join("")}</div>`;
 
-  h += '<div class="row-head"><div><h2>Trending now</h2><p class="section-hint">Ranked by plays on this instance.</p></div>' +
-    '<button class="btn btn-ghost btn-sm" data-nav="charts">Full charts →</button></div>' +
-    '<div class="card-grid">' + byPlays.slice(0, 8).map((t) => trackCard(t, byPlays.map((x) => x.id))).join("") + "</div>";
+  h += secHead("Made For You", "Mixes from what's on this instance", "row-mixes") +
+    `<div class="hscroll" id="row-mixes">${genres.map((g) => mixCard(g, state.tracks.filter((t) => t.genre === g))).join("")}</div>`;
+
+  h += secHead("Trending now", "Most played across dotter", "row-trending", "charts") +
+    `<div class="hscroll" id="row-trending">${byPlays.slice(0, 10).map((t) => trackCard(t, byPlaysIds)).join("")}</div>`;
 
   if (state.albums.length) {
-    h += "<h2>New releases</h2><p class=\"section-hint\">Albums, in order.</p>" +
-      '<div class="card-grid">' + state.albums.slice(0, 4).map(albumCard).join("") + "</div>";
+    h += secHead("New releases", "Albums in order", "row-albums") +
+      `<div class="hscroll" id="row-albums">${state.albums.slice(0, 8).map(albumCard).join("")}</div>`;
   }
 
-  h += "<h2>Fresh on dotter</h2><p class=\"section-hint\">The newest tracks published here.</p>" +
-    '<div class="track-list">' + fresh.slice(0, 6).map((t, i) => trackRow(t, i + 1, fresh.map((x) => x.id))).join("") + "</div>";
+  h += secHead("Top songs", "Ranked by plays on this instance", null, "charts") +
+    listHead() + `<div class="track-list">${byPlays.slice(0, 5).map((t, i) => trackRow(t, i + 1, byPlaysIds)).join("")}</div>`;
 
   if (uploads.length) {
-    h += "<h2>Uploaded by the community</h2>" +
-      '<div class="card-grid">' + uploads.slice(0, 4).map((t) => trackCard(t, uploads.map((x) => x.id))).join("") + "</div>";
+    h += secHead("Uploaded by the community", "Fresh from dotter creators", "row-uploads") +
+      `<div class="hscroll" id="row-uploads">${uploads.slice(0, 8).map((t) => trackCard(t, uploads.map((x) => x.id))).join("")}</div>`;
   } else {
-    h += '<div class="empty-state"><strong>This instance has no uploads yet</strong>Be the first: publish a track and it appears here, on artist pages and in search, instantly.' +
-      '<div style="margin-top:12px"><button class="btn btn-primary btn-sm" data-nav="upload">Upload the first track</button></div></div>';
+    h += `<div class="empty-state"><strong>No uploads on this instance yet</strong>Publish the first track — it gets a page, stats, comments and search tags instantly.` +
+      `<div style="margin-top:14px"><button class="pill pill-accent" data-nav="upload">Publish a track</button></div></div>`;
   }
 
-  h += "<h2>Made for listening</h2><p class=\"section-hint\">Playlists you can play, shuffle and extend.</p>" +
-    '<div class="card-grid">' + state.playlists.map(playlistCard).join("") + "</div>";
+  h += secHead("Your playlists", "Play, shuffle and extend", "row-playlists") +
+    `<div class="hscroll" id="row-playlists">${state.playlists.map(playlistCard).join("")}` +
+    `<button class="create-tile" data-action="create-playlist">+ New playlist</button></div>`;
+
+  h += secHead("Browse all", "Pick a genre") + genreTiles();
+
+  h += `<div class="footer-trust"><span><strong style="color:#fff">dotter</strong> · open source (MIT)</span><span>${fmtCount(st.tracks || state.tracks.length)} tracks</span><span>${fmtCount(st.artists || state.artists.length)} artists</span><span>${fmtCount(st.plays || 0)} plays</span><span>0 ads served, ever</span><button data-nav="about" style="color:var(--text-muted);font-weight:700">How dotter works</button></div>`;
   return h;
 }
 
 function chartsView() {
   const ranked = state.tracks.slice().sort((a, b) => b.plays - a.plays);
   const ids = ranked.map((t) => t.id);
-  return "<h2>Charts</h2><p class=\"section-hint\">Ranked by total plays on this instance. Liked most: " +
-    esc((state.tracks.slice().sort((a, b) => b.likes - a.likes)[0] || {}).title || "—") + ".</p>" +
-    '<div class="track-list">' + ranked.map((t, i) => trackRow(t, i + 1, ids)).join("") + "</div>";
+  const topLiked = state.tracks.slice().sort((a, b) => b.likes - a.likes)[0];
+  return `<h1 class="headline">Charts</h1><p class="sec-sub">Top songs ranked by plays on this instance${topLiked ? ` · most liked: ${esc(topLiked.title)}` : ""}.</p>` +
+    listHead() + `<div class="track-list">${ranked.map((t, i) => trackRow(t, i + 1, ids)).join("")}</div>`;
 }
 
 function searchView(q) {
@@ -291,36 +426,68 @@ function searchView(q) {
   const tracks = state.tracks.filter((t) => hit(t.title) || hit(t.artist_name) || hit(t.tags) || hit(t.genre));
   const artists = state.artists.filter((a) => hit(a.name));
   const pls = state.playlists.filter((p) => hit(p.name) || hit(p.description));
-  let h = "<h2>Results for “" + esc(q) + "”</h2>";
+  let h = `<h1 class="headline">Results for “${esc(q)}”</h1>`;
   if (!tracks.length && !artists.length && !pls.length) {
-    h += emptyState("Nothing matched that", "Try a shorter word, a genre like “ambient”, or upload it yourself.", ' <div style="margin-top:12px"><button class="btn btn-primary btn-sm" data-nav="upload">Upload a track</button></div>');
+    h += emptyState("No results for that yet", "Try a shorter word or a genre like “ambient” — or publish it yourself.",
+      '<div style="margin-top:14px"><button class="pill pill-accent" data-nav="upload">Publish a track</button></div>');
+    h += secHead("Browse all", "Pick a genre") + genreTiles();
     return h;
   }
-  if (tracks.length) h += "<h2>Tracks</h2><div class=\"track-list\">" + tracks.map((t, i) => trackRow(t, i + 1, tracks.map((x) => x.id))).join("") + "</div>";
-  if (artists.length) {
-    h += "<h2>Artists</h2><div class=\"card-grid\">" + artists.map((a) =>
-      '<button class="track-card" data-action="open-artist" data-id="' + a.id + '"><span class="cover" style="' + coverBg(262) + '"><span class="initials">' + esc(initials(a.name)) + '</span></span><span class="card-title">' + esc(a.name) + '</span><span class="card-artist">' + fmtCount(a.followers) + " followers · " + a.track_count + " tracks</span></button>").join("") + "</div>";
+  // Top result (the big card, streaming-app style)
+  h += '<div class="search-top">';
+  if (tracks.length) {
+    const t = tracks[0], hue = hueOf(t);
+    h += `<article class="top-result" data-track-id="${t.id}" style="background:linear-gradient(160deg,hsl(${hue} 45% 26%),rgba(255,255,255,.06) 70%)">
+      <span class="badge">Song</span>
+      <div class="art" style="width:96px;height:96px;border-radius:6px;margin:16px 0">${coverSVG(t)}</div>
+      <button class="tr-title" data-action="open-track" data-id="${t.id}" style="text-align:left">${esc(t.title)}</button>
+      <div class="tr-sub"><button data-action="open-artist" data-id="${t.artist_id}" style="font-weight:700;color:#fff">${esc(t.artist_name)}</button> · ${fmtCount(t.plays)} plays</div>
+      <button class="art-play" data-action="play" data-id="${t.id}" data-list="${tracks.map((x) => x.id).join(",")}" aria-label="Play ${esc(t.title)}">${ICON.play}</button></article>`;
+    h += `<div><h2 style="font-size:20px;margin:2px 0 8px">Songs</h2>` +
+      tracks.slice(0, 4).map((x, i) => trackRow(x, i + 1, tracks.map((y) => y.id))).join("") + `</div>`;
+  } else if (artists.length) {
+    const a = artists[0];
+    h += `<article class="top-result" style="background:linear-gradient(160deg,hsl(262 45% 26%),rgba(255,255,255,.06) 70%)">
+      <span class="badge">Artist</span>
+      <div class="art" style="width:96px;height:96px;border-radius:50%;margin:16px 0">${coverSVG({ id: a.id, name: a.name, hue: 262 })}</div>
+      <button class="tr-title" data-action="open-artist" data-id="${a.id}" style="text-align:left">${esc(a.name)}</button>
+      <div class="tr-sub">${fmtCount(a.followers)} followers</div></article><div></div>`;
+  } else if (pls.length) {
+    const p = pls[0];
+    h += `<article class="top-result" style="background:linear-gradient(160deg,hsl(${hueOf(p)} 45% 26%),rgba(255,255,255,.06) 70%)">
+      <span class="badge">Playlist</span>
+      <div class="art" style="width:96px;height:96px;border-radius:6px;margin:16px 0">${coverSVG(p)}</div>
+      <button class="tr-title" data-action="open-playlist" data-id="${p.id}" style="text-align:left">${esc(p.name)}</button>
+      <div class="tr-sub">${p.track_count} songs</div></article><div></div>`;
   }
-  if (pls.length) h += "<h2>Playlists</h2><div class=\"card-grid\">" + pls.map(playlistCard).join("") + "</div>";
+  h += "</div>";
+
+  if (tracks.length > 4) h += `<h2 style="font-size:20px;margin:28px 0 4px">More songs</h2>` + listHead() +
+    `<div class="track-list">${tracks.slice(4).map((t, i) => trackRow(t, i + 5, tracks.map((x) => x.id))).join("")}</div>`;
+  if (artists.length) h += secHead("Artists", null, "row-s-artists") +
+    `<div class="hscroll" id="row-s-artists">${artists.map(artistCard).join("")}</div>`;
+  if (pls.length) h += secHead("Playlists", null, "row-s-pls") +
+    `<div class="hscroll" id="row-s-pls">${pls.map(playlistCard).join("")}</div>`;
+  h += secHead("Browse all", "Pick a genre") + genreTiles();
   return h;
 }
 
 function libraryView() {
   const tab = state.libTab;
-  const tabBtn = (id, label) => '<button class="chip' + (tab === id ? " is-active" : "") + '" data-action="lib-tab" data-tab="' + id + '">' + label + "</button>";
-  let h = "<h2>Your library</h2><p class=\"section-hint\">Saved on this instance under your local profile. No account needed to listen.</p>" +
-    '<div class="tabs">' + tabBtn("liked", "Liked songs") + tabBtn("playlists", "Playlists") + tabBtn("recent", "Recently played") + "</div>";
+  const tabBtn = (id, label) => `<button class="chip${tab === id ? " is-active" : ""}" data-action="lib-tab" data-tab="${id}">${label}</button>`;
+  let h = `<h1 class="headline">Your Library</h1><p class="sec-sub">Saved on this instance under your local profile. No account needed to listen.</p>` +
+    `<div class="tabs">${tabBtn("playlists", "Playlists")}${tabBtn("liked", "Liked Songs")}${tabBtn("recent", "Recently Played")}</div>`;
   if (tab === "liked") {
     const liked = state.tracks.filter((t) => t.liked);
-    h += liked.length ? '<div class="track-list">' + liked.map((t, i) => trackRow(t, i + 1, liked.map((x) => x.id))).join("") + "</div>"
-      : emptyState("Nothing liked yet", "Tap the heart on any track and it will wait for you here.");
+    h += liked.length ? listHead() + `<div class="track-list">${liked.map((t, i) => trackRow(t, i + 1, liked.map((x) => x.id))).join("")}</div>`
+      : emptyState("Songs you like will live here", "Tap the heart on any track and it waits for you in Liked Songs.");
   } else if (tab === "playlists") {
-    h += '<div style="margin-top:14px"><button class="btn btn-primary btn-sm" data-action="create-playlist">+ New playlist</button></div>' +
-      (state.playlists.length ? '<div class="card-grid">' + state.playlists.map(playlistCard).join("") + "</div>"
-        : emptyState("No playlists yet", "Create one, then add tracks from any track page."));
+    h += `<div style="margin-top:16px"><button class="pill pill-accent btn-sm" data-action="create-playlist">+ New playlist</button></div>` +
+      (state.playlists.length ? `<div class="hscroll">${state.playlists.map(playlistCard).join("")}</div>`
+        : emptyState("Playlists you create will live here", "Create one, then add tracks from any track page."));
   } else {
     const recent = state.recent.map(trackById).filter(Boolean);
-    h += recent.length ? '<div class="track-list">' + recent.map((t, i) => trackRow(t, i + 1, recent.map((x) => x.id))).join("") + "</div>"
+    h += recent.length ? listHead() + `<div class="track-list">${recent.map((t, i) => trackRow(t, i + 1, recent.map((x) => x.id))).join("")}</div>`
       : emptyState("Nothing played yet", "Press play on anything and it will show up here as your recent listening.");
   }
   return h;
@@ -330,37 +497,51 @@ async function trackView(id) {
   let t = trackById(id);
   try { const d = await api("/api/tracks/" + id); if (d && d.id) { if (!t) state.tracks.unshift(d); t = Object.assign(t || {}, d); } } catch (e) { /* use cache */ }
   if (!t) return emptyState("That track is not here", "It may have been removed from this instance.");
-  const artist = artistById(t.artist_id) || {};
   const album = t.album_id ? albumById(t.album_id) : null;
   const similar = state.tracks.filter((x) => x.genre === t.genre && x.id !== t.id).slice(0, 5);
   const comments = t.comments || [];
-  let h = '<div class="detail-head"><div class="cover cover-lg" style="' + coverBg(t.hue) + '"><span class="initials" style="font-size:88px">' + esc(initials(t.title)) + "</span></div>" +
-    '<div style="flex:1;min-width:260px"><span class="eyebrow">' + (t.is_demo ? "Demo track" : "Community upload") + "</span>" +
-    "<h1>" + esc(t.title) + eqHtml(t.id) + "</h1>" +
-    '<div><button class="artist-link" style="font-size:18px;font-weight:700" data-action="open-artist" data-id="' + t.artist_id + '">' + esc(t.artist_name) + "</button>" +
-    (album ? ' · <button class="artist-link" data-action="open-album" data-id="' + album.id + '">' + esc(album.title) + "</button>" : "") + "</div>" +
-    '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><span class="badge">' + esc(t.genre) + '</span><span class="badge badge-lossless">Lossless original file</span>' +
-    (t.tags_list || []).map((tg) => '<span class="badge badge-demo">' + esc(tg) + "</span>").join("") + "</div>" +
-    '<div class="meta-line"><span><strong>' + fmtCount(t.plays) + "</strong> plays</span><span><strong>" + fmtCount(t.likes) + "</strong> likes</span><span><strong>" + fmtCount(t.reposts) + "</strong> reposts</span><span><strong>" + comments.length + "</strong> comments</span><span>" + fmtTime(t.duration_sec) + "</span></div>" +
-    '<div class="detail-actions">' +
-    '<button class="btn btn-primary" data-action="play" data-id="' + t.id + '" data-list="' + state.tracks.filter((x) => x.genre === t.genre).map((x) => x.id).join(",") + '">' + ICON.play + " Play</button>" +
-    '<button class="btn' + (t.liked ? " btn-primary" : "") + '" data-action="like" data-id="' + t.id + '" aria-pressed="' + !!t.liked + '">' + ICON.heart + " " + (t.liked ? "Liked" : "Like") + "</button>" +
-    '<button class="btn' + (t.reposted ? " btn-primary" : "") + '" data-action="repost" data-id="' + t.id + '" aria-pressed="' + !!t.reposted + '">' + ICON.repost + " Repost</button>" +
-    '<button class="btn" data-action="radio" data-id="' + t.id + '">' + ICON.radio + " Radio</button>" +
-    '<button class="btn" data-action="add-playlist" data-id="' + t.id + '">' + ICON.plus + " Playlist</button>" +
-    '<a class="btn" href="' + esc(t.audio_path) + '" download style="text-decoration:none">' + ICON.download + " Download</a></div></div></div>";
-  if (t.description) h += '<p class="desc">' + esc(t.description) + "</p>";
-  if (t.lyrics && t.lyrics.trim()) h += "<h2>Lyrics</h2><div class=\"lyrics-block\">" + esc(t.lyrics) + "</div>";
-  h += "<h2>Comments</h2>" +
-    '<form class="composer" id="comment-form"><span class="avatar" aria-hidden="true">Y</span>' +
-    '<textarea name="body" maxlength="500" placeholder="Say something about this track…" aria-label="Add a comment"></textarea>' +
-    '<button class="btn btn-primary btn-sm">Post</button></form>' +
-    '<div style="margin-top:8px">' + (comments.length ? comments.map((c) =>
-      '<div class="comment"><span class="avatar" aria-hidden="true">' + esc(initials(c.author)) + '</span><div class="comment-body"><div class="comment-head"><strong>' + esc(c.author) + "</strong> · " + esc(String(c.created_at || "").replace("T", " ").slice(0, 16)) +
-      (c.at_sec ? '<button class="at-chip" data-action="seek-to" data-sec="' + c.at_sec + '">at ' + fmtTime(c.at_sec) + "</button>" : "") +
-      '</div><div>' + esc(c.body) + "</div></div></div>").join("")
-      : '<p class="muted" style="padding:14px 4px">No comments yet — yours could be the first.</p>') + "</div>";
-  if (similar.length) h += "<h2>More like this</h2><div class=\"track-list\">" + similar.map((x, i) => trackRow(x, i + 1, similar.map((y) => y.id))).join("") + "</div>";
+  const genreIds = state.tracks.filter((x) => x.genre === t.genre).map((x) => x.id).join(",");
+  const hue = hueOf(t);
+  let h = `<section class="entity-hero" style="${heroGradient(hue)}">
+    <div class="entity-top">
+      <div class="entity-art">${coverSVG(t)}</div>
+      <div style="min-width:0">
+        <div class="entity-kind">Song</div>
+        <h1 class="entity-title">${esc(t.title)}${eqHtml(t.id)}</h1>
+        <div class="entity-sub">
+          <button data-action="open-artist" data-id="${t.artist_id}"><strong>${esc(t.artist_name)}</strong></button>
+          ${album ? `<span class="dot">•</span><button data-action="open-album" data-id="${album.id}">${esc(album.title)}</button>` : ""}
+          <span class="dot">•</span><span>${fmtCount(t.plays)} plays</span><span class="dot">•</span><span>${fmtTime(t.duration_sec)}</span>
+        </div>
+        <div class="entity-badges"><span class="badge">${esc(t.genre)}</span><span class="badge badge-lossless">Lossless original file</span><span class="badge badge-demo">${t.is_demo ? "Demo track" : "Community upload"}</span>${(t.tags_list || []).map((tg) => `<span class="badge badge-demo">${esc(tg)}</span>`).join("")}</div>
+        ${t.description ? `<p class="entity-desc">${esc(t.description)}</p>` : ""}
+      </div>
+    </div>
+    <div class="entity-actions">
+      <button class="play-circle" data-action="play" data-id="${t.id}" data-list="${genreIds}" aria-label="Play ${esc(t.title)}">${ICON.play}</button>
+      <button class="pill pill-ghost${t.liked ? " is-on" : ""}" data-action="like" data-id="${t.id}" aria-pressed="${!!t.liked}">${ICON.heart} ${t.liked ? "Liked" : "Like"} · ${fmtCount(t.likes)}</button>
+      <button class="pill pill-ghost${t.reposted ? " is-on" : ""}" data-action="repost" data-id="${t.id}" aria-pressed="${!!t.reposted}">${ICON.repost} Repost · ${fmtCount(t.reposts)}</button>
+      <button class="circle-outline" data-action="radio" data-id="${t.id}" aria-label="Start radio from this track" title="Radio">${ICON.radio}</button>
+      <button class="circle-outline" data-action="add-playlist" data-id="${t.id}" aria-label="Add to playlist" title="Add to playlist">${ICON.plus}</button>
+      <a class="circle-outline" href="${esc(t.audio_path)}" download aria-label="Download audio" title="Download" style="text-decoration:none">${ICON.download}</a>
+    </div>
+  </section><div class="page-body">`;
+
+  if (t.lyrics && t.lyrics.trim()) {
+    h += `<h2 style="font-size:22px;margin:22px 0 12px">Lyrics</h2><p class="lyrics-block">${esc(t.lyrics)}</p>`;
+  }
+  h += `<h2 style="font-size:22px;margin:30px 0 4px">Comments</h2>
+    <form class="composer" id="comment-form"><span class="avatar" aria-hidden="true">Y</span>
+    <textarea name="body" maxlength="500" placeholder="Add a comment (it stamps where you are in the track)…" aria-label="Add a comment"></textarea>
+    <button class="pill pill-white btn-sm" type="submit">Post</button></form>
+    <div>${comments.length ? comments.map((c) =>
+      `<div class="comment"><span class="avatar" aria-hidden="true">${esc(initials(c.author))}</span><div class="comment-body"><div class="comment-head"><strong>${esc(c.author)}</strong> · ${esc(String(c.created_at || "").replace("T", " ").slice(0, 16))}` +
+      (c.at_sec ? `<button class="at-chip" data-action="seek-to" data-sec="${c.at_sec}">${fmtTime(c.at_sec)}</button>` : "") +
+      `</div><div>${esc(c.body)}</div></div></div>`).join("")
+      : '<p class="muted" style="padding:14px 4px">No comments yet — yours could be the first.</p>'}</div>`;
+  if (similar.length) h += `<h2 style="font-size:22px;margin:30px 0 4px">More like this</h2>` + listHead() +
+    `<div class="track-list">${similar.map((x, i) => trackRow(x, i + 1, similar.map((y) => y.id))).join("")}</div>`;
+  h += "</div>";
   $("#view").dataset.trackForm = t.id;
   return h;
 }
@@ -370,85 +551,120 @@ function artistView(a) {
   const mine = state.tracks.filter((t) => t.artist_id === a.id);
   const top = mine.slice().sort((x, y) => y.plays - x.plays);
   const albums = state.albums.filter((al) => al.artist_id === a.id);
-  let h = '<div class="detail-head"><div class="cover cover-lg" style="' + coverBg(262) + '"><span class="initials" style="font-size:88px">' + esc(initials(a.name)) + "</span></div>" +
-    '<div style="flex:1;min-width:260px"><span class="eyebrow">Artist</span><h1>' + esc(a.name) + "</h1>" +
-    '<div class="meta-line"><span><strong>' + fmtCount(a.followers) + "</strong> followers</span><span><strong>" + mine.length + "</strong> tracks</span></div>" +
-    '<div class="detail-actions"><button class="btn ' + (a.following ? "btn-primary" : "") + '" data-action="follow" data-id="' + a.id + '" aria-pressed="' + !!a.following + '">' + (a.following ? "Following" : "Follow") + "</button>" +
-    (top[0] ? '<button class="btn btn-primary" data-action="play" data-id="' + top[0].id + '" data-list="' + mine.map((x) => x.id).join(",") + '">' + ICON.play + " Play top tracks</button>" : "") + "</div>" +
-    (a.bio ? '<p class="desc">' + esc(a.bio) + "</p>" : '<p class="desc">No bio yet. Their tracks, plays and releases live right here.</p>') + "</div></div>";
-  if (albums.length) h += "<h2>Releases</h2><div class=\"card-grid\">" + albums.map(albumCard).join("") + "</div>";
-  h += "<h2>Tracks</h2>" + (mine.length ? '<div class="track-list">' + top.map((t, i) => trackRow(t, i + 1, mine.map((x) => x.id))).join("") + "</div>"
-    : emptyState("No tracks yet", a.name + " has not published on this instance."));
+  const hue = 262 + (a.id % 5) * 32;
+  const coverObj = { id: a.id, name: a.name, hue };
+  let h = `<section class="entity-hero" style="${heroGradient(hue)};min-height:300px">
+    <div style="position:absolute;inset:0;opacity:.5" aria-hidden="true">${coverSVG(coverObj)}</div>
+    <div class="entity-top" style="align-items:flex-end">
+      <div style="min-width:0">
+        <div class="entity-kind"><span class="verified">${ICON.check}</span> Artist</div>
+        <h1 class="entity-title artist">${esc(a.name)}</h1>
+        <div class="entity-sub"><span><strong>${fmtCount(a.followers)}</strong> followers</span><span class="dot">•</span><span>${mine.length} songs</span></div>
+        ${a.bio ? `<p class="entity-desc">${esc(a.bio)}</p>` : ""}
+      </div>
+    </div>
+    <div class="entity-actions">
+      ${top[0] ? `<button class="play-circle" data-action="play" data-id="${top[0].id}" data-list="${mine.map((x) => x.id).join(",")}" aria-label="Play ${esc(a.name)}">${ICON.play}</button>` : ""}
+      <button class="pill pill-ghost${a.following ? " is-on" : ""}" data-action="follow" data-id="${a.id}" aria-pressed="${!!a.following}">${a.following ? "Following" : "Follow"}</button>
+      ${top[0] ? `<button class="pill pill-ghost" data-action="shuffle-play" data-list="${mine.map((x) => x.id).join(",")}">${ICON.shuffle} Shuffle</button>` : ""}
+    </div>
+  </section><div class="page-body">`;
+  if (top.length) h += `<h2 style="font-size:22px;margin:8px 0 4px">Popular</h2>` + listHead() +
+    `<div class="track-list">${top.map((t, i) => trackRow(t, i + 1, mine.map((x) => x.id))).join("")}</div>`;
+  else h += emptyState("No songs yet", esc(a.name) + " has not published on this instance.");
+  if (albums.length) h += secHead("Releases", null, "row-artist-albums") +
+    `<div class="hscroll" id="row-artist-albums">${albums.map(albumCard).join("")}</div>`;
+  h += "</div>";
   return h;
 }
 
 function albumView(al) {
   if (!al) return emptyState("That album is not here", "");
   const artist = artistById(al.artist_id);
-  const tracks = state.tracks.filter((t) => t.album_id === al.id).sort((a, b) => a.id - b.id);
+  const tracks = state.tracks.filter((t) => t.album_id === al.id).sort((x, y) => x.id - y.id);
   const ids = tracks.map((t) => t.id);
-  return '<div class="detail-head"><div class="cover cover-lg" style="' + coverBg(al.hue) + '"><span class="initials" style="font-size:72px">' + esc(initials(al.title)) + "</span></div>" +
-    '<div style="flex:1;min-width:260px"><span class="eyebrow">Album</span><h1>' + esc(al.title) + "</h1>" +
-    '<div><button class="artist-link" style="font-weight:700" data-action="open-artist" data-id="' + al.artist_id + '">' + esc(al.artist_name || (artist && artist.name) || "") + "</button></div>" +
-    '<div class="meta-line"><span><strong>' + tracks.length + "</strong> tracks</span></div>" +
-    '<div class="detail-actions">' + (ids.length ? '<button class="btn btn-primary" data-action="play" data-id="' + ids[0] + '" data-list="' + ids.join(",") + '">' + ICON.play + " Play album</button>" : "") + "</div></div></div>" +
-    '<div class="track-list">' + tracks.map((t, i) => trackRow(t, i + 1, ids)).join("") + "</div>";
+  const totalSec = tracks.reduce((s, t) => s + (t.duration_sec || 0), 0);
+  const genres = [...new Set(tracks.map((t) => t.genre))];
+  return `<section class="entity-hero" style="${heroGradient(hueOf(al))}">
+    <div class="entity-top">
+      <div class="entity-art">${coverSVG(al)}</div>
+      <div style="min-width:0">
+        <div class="entity-kind">Album</div>
+        <h1 class="entity-title">${esc(al.title)}</h1>
+        <div class="entity-sub"><button data-action="open-artist" data-id="${al.artist_id}"><strong>${esc(al.artist_name || (artist && artist.name) || "")}</strong></button><span class="dot">•</span><span>${tracks.length} songs, ${fmtTime(totalSec)}</span></div>
+        ${genres.length ? `<div class="entity-badges">${genres.map((g) => `<span class="badge">${esc(g)}</span>`).join("")}</div>` : ""}
+      </div>
+    </div>
+    <div class="entity-actions">
+      ${ids.length ? `<button class="play-circle" data-action="play" data-id="${ids[0]}" data-list="${ids.join(",")}" aria-label="Play album">${ICON.play}</button>
+      <button class="circle-outline" data-action="radio" data-id="${ids[0]}" aria-label="Radio from this album" title="Radio">${ICON.radio}</button>` : ""}
+    </div>
+  </section><div class="page-body">` +
+    (tracks.length ? listHead("Plays") + `<div class="track-list">${tracks.map((t, i) => trackRow(t, i + 1, ids)).join("")}</div>` : emptyState("No songs on this album yet", "")) + "</div>";
 }
 
 function playlistView(p) {
   if (!p) return emptyState("That playlist is not here", "");
   const tracks = p.track_ids.map(trackById).filter(Boolean);
   const ids = tracks.map((t) => t.id);
-  let h = '<div class="detail-head"><div class="cover cover-lg" style="' + coverBg(p.hue) + '"><span class="initials" style="font-size:72px">' + esc(initials(p.name)) + "</span></div>" +
-    '<div style="flex:1;min-width:260px"><span class="eyebrow">Playlist</span><h1>' + esc(p.name) + "</h1>" +
-    (p.description ? '<p class="desc">' + esc(p.description) + "</p>" : "") +
-    '<div class="meta-line"><span><strong>' + tracks.length + "</strong> tracks</span></div>" +
-    '<div class="detail-actions">' +
-    (ids.length ? '<button class="btn btn-primary" data-action="play" data-id="' + ids[0] + '" data-list="' + ids.join(",") + '">' + ICON.play + " Play</button>" +
-      '<button class="btn" data-action="shuffle-play" data-list="' + ids.join(",") + '">Shuffle</button>' : "") + "</div></div></div>";
-  h += tracks.length ? '<div class="track-list">' + tracks.map((t, i) => trackRow(t, i + 1, ids, { removable: true, pid: p.id })).join("") + "</div>"
-    : emptyState("This playlist is empty", "Open any track and choose “Playlist” to add it here.");
-  return h;
+  let h = `<section class="entity-hero" style="${heroGradient(hueOf(p))}">
+    <div class="entity-top">
+      <div class="entity-art">${coverSVG(p)}</div>
+      <div style="min-width:0">
+        <div class="entity-kind">Playlist</div>
+        <h1 class="entity-title">${esc(p.name)}</h1>
+        ${p.description ? `<p class="entity-desc">${esc(p.description)}</p>` : ""}
+        <div class="entity-sub" style="margin-top:12px"><strong>dotter</strong><span class="dot">•</span><span>${tracks.length} songs</span></div>
+      </div>
+    </div>
+    <div class="entity-actions">
+      ${ids.length ? `<button class="play-circle" data-action="play" data-id="${ids[0]}" data-list="${ids.join(",")}" aria-label="Play playlist">${ICON.play}</button>
+      <button class="circle-outline" data-action="shuffle-play" data-list="${ids.join(",")}" aria-label="Shuffle playlist" title="Shuffle">${ICON.shuffle}</button>` : ""}
+    </div>
+  </section><div class="page-body">`;
+  h += tracks.length ? listHead() + `<div class="track-list">${tracks.map((t, i) => trackRow(t, i + 1, ids, { removable: true, pid: p.id })).join("")}</div>`
+    : emptyState("This playlist is empty", "Open any track and tap + to add it here.");
+  return h + "</div>";
 }
 
 function uploadView() {
-  return "<h2>Upload a track</h2><p class=\"sub\">Publish your own sound on this instance. No label, no gatekeeper, no ads around it — and the file is stored exactly as you uploaded it.</p>" +
-    '<form id="upload-form" novalidate style="max-width:720px">' +
-    '<div class="field"><label for="up-file">Audio file</label>' +
-    '<div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose an audio file"><strong>Drop your audio here, or click to choose</strong>MP3, WAV, OGG, M4A, FLAC or OPUS · up to 25 MB</div>' +
-    '<input type="file" id="up-file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.opus" hidden>' +
-    '<div class="upload-preview" id="up-preview" hidden></div>' +
-    '<div class="error-text" id="up-file-error"></div></div>' +
-    '<div class="two-col"><div class="field"><label for="up-title">Title *</label><input type="text" id="up-title" maxlength="160" placeholder="Name your track"><div class="error-text">Give your track a title.</div></div>' +
-    '<div class="field"><label for="up-artist">Artist name *</label><input type="text" id="up-artist" maxlength="80" placeholder="Who made this?"><div class="error-text">Add an artist name.</div></div></div>' +
-    '<div class="two-col"><div class="field"><label for="up-genre">Genre</label><input type="text" id="up-genre" list="genre-list" value="Electronic"><datalist id="genre-list">' + GENRES.map((g) => '<option value="' + esc(g) + '">').join("") + '</datalist></div>' +
-    '<div class="field"><label for="up-vis">Visibility</label><select id="up-vis"><option value="public">Public — listed on this instance</option><option value="private">Private — saved, not listed</option></select></div></div>' +
-    '<div class="field"><label for="up-desc">Description</label><textarea id="up-desc" rows="3" maxlength="600" placeholder="What is this track? Where did it come from?"></textarea></div>' +
-    '<div class="field"><label for="up-tags">Tags</label><input type="text" id="up-tags" maxlength="200" placeholder="night drive, bedroom pop, first take"><div class="hint">Comma-separated. Tags power search.</div></div>' +
-    '<div class="field"><label for="up-hue">Cover colour</label><div class="hue-row"><span class="hue-prev" id="up-hue-prev" style="' + coverBg(262) + '">♪</span><input type="range" id="up-hue" min="0" max="360" value="262" style="flex:1" aria-label="Cover colour"></div></div>' +
-    '<div style="display:flex;gap:10px;margin-top:24px;flex-wrap:wrap"><button class="btn btn-primary" id="up-submit" type="submit">Publish track</button>' +
-    '<button class="btn" type="button" data-nav="home">Cancel</button></div>' +
-    '<p class="small muted" style="margin-top:14px" id="up-error" role="alert"></p></form>';
+  return `<h1 class="headline">Publish a track</h1><p class="sec-sub" style="max-width:640px">Upload your sound and it gets a page, stats, comments and search tags instantly. No label, no gatekeeper, no ads around it — and the file is stored exactly as you upload it.</p>
+  <form id="upload-form" novalidate style="max-width:740px;margin-top:10px">
+    <div class="field"><label for="up-file">Audio file</label>
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose an audio file"><strong>Drag your audio here</strong>or click to choose · MP3, WAV, OGG, M4A, FLAC or OPUS · up to 25 MB</div>
+    <input type="file" id="up-file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.opus" hidden>
+    <div class="upload-preview" id="up-preview" hidden></div>
+    <div class="error-text" id="up-file-error" style="color:var(--danger);font-size:13px"></div></div>
+    <div class="two-col"><div class="field"><label for="up-title">Title *</label><input type="text" id="up-title" maxlength="160" placeholder="Name your track"><div class="error-text">Give your track a title.</div></div>
+    <div class="field"><label for="up-artist">Artist name *</label><input type="text" id="up-artist" maxlength="80" placeholder="Who made this?"><div class="error-text">Add an artist name.</div></div></div>
+    <div class="two-col"><div class="field"><label for="up-genre">Genre</label><input type="text" id="up-genre" list="genre-list" value="Electronic"><datalist id="genre-list">${GENRES.map((g) => `<option value="${esc(g)}">`).join("")}</datalist></div>
+    <div class="field"><label for="up-vis">Visibility</label><select id="up-vis"><option value="public">Public — listed on this instance</option><option value="private">Private — saved, not listed</option></select></div></div>
+    <div class="field"><label for="up-desc">Description</label><textarea id="up-desc" rows="3" maxlength="600" placeholder="What is this track? Where did it come from?"></textarea></div>
+    <div class="field"><label for="up-tags">Tags</label><input type="text" id="up-tags" maxlength="200" placeholder="night drive, bedroom pop, first take"><div class="hint">Comma-separated. Tags power search.</div></div>
+    <div class="field"><label for="up-hue">Cover colour</label><div class="hue-row"><span class="hue-prev" id="up-hue-prev">${coverSVG({ hue: 262, title: "Your cover", id: 4242 })}</span><input type="range" id="up-hue" min="0" max="360" value="262" style="flex:1" aria-label="Cover colour"></div></div>
+    <div style="display:flex;gap:12px;margin-top:26px;flex-wrap:wrap;align-items:center"><button class="pill pill-accent" id="up-submit" type="submit">Publish</button>
+    <button class="pill pill-ghost" type="button" data-nav="home">Cancel</button></div>
+    <p class="small" style="margin-top:14px;color:var(--danger)" id="up-error" role="alert"></p></form>`;
 }
 
 function aboutView() {
-  return "<h2>How dotter works</h2><p class=\"sub\">One open app for listening <em>and</em> publishing. Everything runs on the machine you point it at — there is no dotter-the-company in the middle.</p>" +
-    '<div class="about-grid">' +
-    '<div class="about-card"><h3>No ads, by architecture</h3><p>There is no ad code to switch on: no audio ads, no sponsored rows, no trackers phoning home. The page loads zero third-party resources.</p></div>' +
-    '<div class="about-card"><h3>100% open source</h3><p>MIT-licensed, dependency-free Python + vanilla web. Read it, fork it, run your own instance for your friends, band or classroom.</p></div>' +
-    '<div class="about-card"><h3>For artists first</h3><p>Upload and you are published: track page, stats, comments, playlists and search, instantly. Your file is served as-is (lossless originals stay lossless).</p></div>' +
-    '<div class="about-card"><h3>Run it yourself</h3><p style="margin-bottom:10px">Two commands, no install step:</p><p><code>git clone &lt;this repo&gt;</code><br><code>python3 server.py</code></p><p style="margin-top:10px">Then open <code>http://localhost:8000</code>. Data lives in <code>data/dotter.db</code>, uploads in <code>uploads/</code>.</p></div>' +
-    '<div class="about-card"><h3>What is demo content?</h3><p>The eight built-in tracks are synthesised in code by <code>scripts/generate_demo_audio.py</code> — original audio this repo has every right to ship. Everything else here is whatever listeners publish on this instance.</p></div>' +
-    '<div class="about-card"><h3>Honest roadmap</h3><p>Accounts, mobile apps, offline sync and artist payouts are <em>not</em> in this MVP — they are listed as future work in the project docs rather than faked in the UI.</p></div>' +
-    "</div>" +
-    '<div style="margin-top:24px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" data-action="play-any">' + ICON.play + ' Play something</button><button class="btn" data-nav="upload">Upload a track</button></div>';
+  return `<h1 class="headline">How dotter works</h1><p class="sec-sub" style="max-width:680px">One open app for listening <em>and</em> publishing. Everything runs on the machine you point it at — there is no dotter-the-company in the middle.</p>
+  <div class="about-grid">
+    <div class="about-card"><h3>No ads, by architecture</h3><p>There is no ad code to switch on: no audio ads, no sponsored rows, no trackers phoning home. The page loads zero third-party resources.</p></div>
+    <div class="about-card"><h3>100% open source</h3><p>MIT-licensed, dependency-free Python + vanilla web. Read it, fork it, run your own instance for your friends, band or classroom.</p></div>
+    <div class="about-card"><h3>For artists first</h3><p>Upload and you are published: track page, stats, comments, playlists and search, instantly. Your file is served as-is (lossless originals stay lossless).</p></div>
+    <div class="about-card"><h3>Run it yourself</h3><p style="margin-bottom:10px">Two commands, no install step:</p><p><code>git clone &lt;this repo&gt;</code><br><code>python3 server.py</code></p><p style="margin-top:10px">Then open <code>http://localhost:8000</code>. Data lives in <code>data/dotter.db</code>, uploads in <code>uploads/</code>.</p></div>
+    <div class="about-card"><h3>What is demo content?</h3><p>The eight built-in tracks are synthesised in code by <code>scripts/generate_demo_audio.py</code> — original audio this repo has every right to ship. Everything else here is whatever listeners publish on this instance.</p></div>
+    <div class="about-card"><h3>Honest roadmap</h3><p>Accounts, mobile apps, offline sync and artist payouts are <em>not</em> in this MVP — they are listed as future work in the project docs rather than faked in the UI.</p></div>
+  </div>
+  <div style="margin-top:26px;display:flex;gap:12px;flex-wrap:wrap"><button class="pill pill-accent" data-action="play-any">${ICON.play} Play something</button><button class="pill pill-ghost" data-nav="upload">Publish a track</button></div>`;
 }
 
 /* -------------------------------------------------------------- routing */
 async function render(scrollTop) {
   const v = $("#view");
   $$(".nav-item").forEach((b) => b.classList.toggle("is-active", b.dataset.nav === state.view));
-  v.innerHTML = skeletons(4);
+  v.innerHTML = skeletons();
   let html = "";
   try {
     if (state.view === "home") html = homeView();
@@ -479,9 +695,9 @@ function navigate(view, params) {
 function renderSidePlaylists() {
   const el = $("#side-playlists");
   el.innerHTML = state.playlists.length
-    ? state.playlists.slice(0, 8).map((p) =>
-      '<button class="side-pl" data-action="open-playlist" data-id="' + p.id + '"><span class="dot" style="' + coverBg(p.hue).replace("background:", "background:") + '"></span>' + esc(p.name) + "</button>").join("")
-    : '<p class="side-empty">No playlists yet.</p>';
+    ? state.playlists.slice(0, 10).map((p) =>
+      `<button class="side-pl" data-action="open-playlist" data-id="${p.id}"><span class="pl-art">${coverSVG(p)}</span><span style="min-width:0"><strong>${esc(p.name)}</strong><span>Playlist · ${p.track_count} songs</span></span></button>`).join("")
+    : '<p class="side-empty">Playlists you create will show up here.</p>';
 }
 async function refreshPlaylists() {
   try {
@@ -506,44 +722,44 @@ async function loadAll() {
 /* -------------------------------------------------------------- queue */
 function renderQueue() {
   const list = $("#queue-list");
-  $("#queue-count").textContent = state.queue.length ? state.queue.length + " tracks" : "";
+  $("#queue-count").textContent = state.queue.length ? state.queue.length + " songs" : "";
   list.innerHTML = state.queue.length ? state.queue.map((id, i) => {
     const t = trackById(id);
     if (!t) return "";
-    return '<div class="queue-item' + (i === state.qIndex ? " is-current" : "") + '">' +
-      '<button data-action="queue-jump" data-index="' + i + '" style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left">' +
-      '<span class="cover cover-sm" style="' + coverBg(t.hue) + '"><span>' + esc(initials(t.title)) + "</span></span>" +
-      '<span class="qt"><b>' + esc(t.title) + "</b><span>" + esc(t.artist_name) + "</span></span></button>" +
-      '<button class="icon-btn" data-action="queue-remove" data-index="' + i + '" aria-label="Remove from queue">' + ICON.x + "</button></div>";
+    return `<li class="queue-item${i === state.qIndex ? " is-current" : ""}">
+      <button class="queue-jump" data-action="queue-jump" data-index="${i}">
+        <span class="art">${coverSVG(t)}</span>
+        <span class="qt"><b>${esc(t.title)}</b><span>${esc(t.artist_name)}</span></span></button>
+      <button class="icon-btn" data-action="queue-remove" data-index="${i}" aria-label="Remove from queue">${ICON.x}</button></li>`;
   }).join("") : '<li class="muted" style="padding:10px">Queue is empty. Press play anywhere.</li>';
 }
 
 /* -------------------------------------------------------------- modals */
 function openModal(html) {
-  $("#modal-root").innerHTML = '<div class="modal-backdrop" data-action="close-modal"><div class="modal" role="dialog" aria-modal="true" onclick="event.stopPropagation()">' + html + "</div></div>";
+  $("#modal-root").innerHTML = `<div class="modal-backdrop" data-action="close-modal"><div class="modal" role="dialog" aria-modal="true" onclick="event.stopPropagation()">${html}</div></div>`;
   const first = $("#modal-root input, #modal-root button");
   if (first) first.focus();
 }
 function closeModal() { $("#modal-root").innerHTML = ""; }
 function createPlaylistModal(trackId) {
-  openModal("<h3>New playlist</h3><p class=\"muted small\">Give it a name — you can add tracks straight away.</p>" +
-    '<form id="create-playlist-form" data-track-id="' + (trackId || "") + '">' +
-    '<div class="field"><label for="pl-name">Name *</label><input type="text" id="pl-name" maxlength="120" placeholder="e.g. Sunday reset"></div>' +
-    '<div class="field"><label for="pl-desc">Description</label><input type="text" id="pl-desc" maxlength="300" placeholder="Optional"></div>' +
-    '<p class="error-text" id="pl-error" style="color:var(--danger);font-size:13px"></p>' +
-    '<div style="display:flex;gap:10px;margin-top:20px"><button class="btn btn-primary" type="submit">Create playlist</button>' +
-    '<button class="btn" type="button" data-action="close-modal">Cancel</button></div></form>');
+  openModal(`<h3>Create playlist</h3><p class="muted small">Give it a name — you can add tracks straight away.</p>
+    <form id="create-playlist-form" data-track-id="${trackId || ""}">
+    <div class="field"><label for="pl-name">Name *</label><input type="text" id="pl-name" maxlength="120" placeholder="e.g. Sunday reset"></div>
+    <div class="field"><label for="pl-desc">Description</label><input type="text" id="pl-desc" maxlength="300" placeholder="Optional"></div>
+    <p id="pl-error" style="color:var(--danger);font-size:13px"></p>
+    <div style="display:flex;gap:10px;margin-top:20px"><button class="pill pill-accent" type="submit">Create</button>
+    <button class="pill pill-ghost" type="button" data-action="close-modal">Cancel</button></div></form>`);
 }
 function addToPlaylistModal(trackId) {
   const t = trackById(trackId);
-  let h = "<h3>Add to a playlist</h3><p class=\"muted small\">" + (t ? esc(t.title) : "") + "</p>";
+  let h = `<h3>Add to playlist</h3><p class="muted small">${t ? esc(t.title) + " · " + esc(t.artist_name) : ""}</p>`;
   h += state.playlists.length ? state.playlists.map((p) =>
-    '<button class="playlist-pick" data-action="pick-playlist" data-pid="' + p.id + '" data-tid="' + trackId + '"><span class="cover cover-sm" style="' + coverBg(p.hue) + '"><span>' + esc(initials(p.name)) + '</span></span><span><strong>' + esc(p.name) + '</strong><div class="small muted">' + p.track_count + " tracks</div></span></button>").join("")
+    `<button class="playlist-pick" data-action="pick-playlist" data-pid="${p.id}" data-tid="${trackId}"><span class="art">${coverSVG(p)}</span><span><strong>${esc(p.name)}</strong><div class="small muted">${p.track_count} songs</div></span></button>`).join("")
     : '<p class="muted" style="margin-top:10px">No playlists yet — create the first one below.</p>';
-  h += '<form id="create-playlist-form" data-track-id="' + trackId + '" style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px">' +
-    '<div class="field" style="margin-top:0"><label for="pl-name">Or create a new playlist</label><input type="text" id="pl-name" maxlength="120" placeholder="Playlist name"></div>' +
-    '<p class="error-text" id="pl-error" style="color:var(--danger);font-size:13px"></p>' +
-    '<div style="margin-top:14px"><button class="btn btn-primary btn-sm" type="submit">Create and add</button></div></form>';
+  h += `<form id="create-playlist-form" data-track-id="${trackId}" style="margin-top:16px;border-top:1px solid rgba(255,255,255,.12);padding-top:14px">
+    <div class="field" style="margin-top:0"><label for="pl-name">Or create a new playlist</label><input type="text" id="pl-name" maxlength="120" placeholder="Playlist name"></div>
+    <p id="pl-error" style="color:var(--danger);font-size:13px"></p>
+    <div style="margin-top:14px"><button class="pill pill-accent btn-sm" type="submit">Create and add</button></div></form>`;
   openModal(h);
 }
 
@@ -559,7 +775,7 @@ function wireUpload() {
   dz.addEventListener("drop", (e) => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) handleFile(f); });
   fileInput.addEventListener("change", () => { const f = fileInput.files && fileInput.files[0]; if (f) handleFile(f); });
   const hue = $("#up-hue"), huePrev = $("#up-hue-prev");
-  hue.addEventListener("input", () => { huePrev.setAttribute("style", coverBg(Number(hue.value))); });
+  hue.addEventListener("input", () => { huePrev.innerHTML = coverSVG({ hue: Number(hue.value), title: "Your cover", id: 4242 }); });
   function handleFile(f) {
     const err = $("#up-file-error");
     const extOk = /\.(mp3|wav|ogg|m4a|flac|opus|oga)$/i.test(f.name) || (f.type || "").startsWith("audio");
@@ -572,8 +788,8 @@ function wireUpload() {
       state.uploadFile = { name: f.name, size: f.size, data: dataUrl.split(",")[1] || "" };
       const prev = $("#up-preview");
       prev.hidden = false;
-      prev.innerHTML = "<strong>" + esc(f.name) + '</strong> <span class="muted small">(' + (f.size / 1024 / 1024).toFixed(2) + " MB)</span>" +
-        '<div style="margin-top:8px"><audio controls preload="metadata" src="' + dataUrl + '" style="width:100%"></audio></div>';
+      prev.innerHTML = `<strong>${esc(f.name)}</strong> <span class="muted small">(${(f.size / 1024 / 1024).toFixed(2)} MB)</span>
+        <div style="margin-top:8px"><audio controls preload="metadata" src="${dataUrl}" style="width:100%"></audio></div>`;
       const titleEl = $("#up-title");
       if (titleEl && !titleEl.value) titleEl.value = f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
     };
@@ -596,7 +812,7 @@ async function toggleRepost(id) {
   try {
     const d = await api("/api/tracks/" + id + "/repost", { method: "POST", body: "{}" });
     if (t && d) { t.reposted = d.reposted; t.reposts = d.reposts; }
-    toast(t && t.reposted ? "Reposted to your profile feed." : "Repost removed.");
+    toast(t && t.reposted ? "Reposted." : "Repost removed.");
     render(false);
   } catch (e) { toast(e.message, true); }
 }
@@ -605,19 +821,25 @@ async function toggleFollow(id) {
     const d = await api("/api/artists/" + id + "/follow", { method: "POST", body: "{}" });
     const a = artistById(id);
     if (a && d.artist) { a.following = d.artist.following; a.followers = d.artist.followers; }
-    toast(d.artist && d.artist.following ? "Following — new releases will surface here." : "Unfollowed.");
+    toast(d.artist && d.artist.following ? "Following — new songs will surface here." : "Unfollowed.");
     render(false);
   } catch (e) { toast(e.message, true); }
 }
 
 document.addEventListener("click", (e) => {
-  const navEl = e.target.closest("[data-nav]");
   const actEl = e.target.closest("[data-action]");
+  const navEl = e.target.closest("[data-nav]");
   if (actEl) {
     const a = actEl.dataset.action, id = actEl.dataset.id;
     if (a === "play") { playContext((actEl.dataset.list || "").split(",").filter(Boolean), id); return; }
     if (a === "shuffle-play") { const ids = (actEl.dataset.list || "").split(",").filter(Boolean); playContext(ids, ids[Math.floor(Math.random() * ids.length)]); return; }
     if (a === "play-any") { const s = state.tracks.slice().sort(() => Math.random() - 0.5); playContext(s.map((t) => t.id), s[0] && s[0].id); return; }
+    if (a === "play-genre") {
+      const ids = state.tracks.filter((t) => t.genre === actEl.dataset.genre).sort(() => Math.random() - 0.5).map((t) => t.id);
+      playContext(ids, ids[0]);
+      return;
+    }
+    if (a === "scroll-row") { const el = document.getElementById(actEl.dataset.target); if (el) el.scrollBy({ left: Number(actEl.dataset.dir) * 640, behavior: "smooth" }); return; }
     if (a === "open-track") { navigate("track", { id: Number(id) }); return; }
     if (a === "open-artist") { navigate("artist", { id: Number(id) }); return; }
     if (a === "open-album") { navigate("album", { id: Number(id) }); return; }
@@ -635,6 +857,7 @@ document.addEventListener("click", (e) => {
     }
     if (a === "add-playlist") { addToPlaylistModal(Number(id)); return; }
     if (a === "create-playlist") { createPlaylistModal(null); return; }
+    if (a === "lib-liked") { state.libTab = "liked"; navigate("library", {}); return; }
     if (a === "pick-playlist") {
       api("/api/playlists/" + actEl.dataset.pid + "/items", { method: "POST", body: JSON.stringify({ track_id: Number(actEl.dataset.tid) }) })
         .then(async () => { await refreshPlaylists(); closeModal(); toast("Added to playlist."); if (state.view === "playlist") render(false); })
@@ -647,9 +870,9 @@ document.addEventListener("click", (e) => {
         .catch((err) => toast(err.message, true));
       return;
     }
-    if (a === "genre") { state.genre = actEl.dataset.genre; render(false); return; }
+    if (a === "genre") { state.genre = actEl.dataset.genre; if (state.view !== "home") navigate("home", {}); else render(false); return; }
     if (a === "lib-tab") { state.libTab = actEl.dataset.tab; render(false); return; }
-    if (a === "seek-to") { audio.currentTime = Number(actEl.dataset.sec || 0); audio.play().catch(() => {}); return; }
+    if (a === "seek-to") { audio.currentTime = Number(actEl.dataset.sec || 0); playAudio().catch(() => {}); return; }
     if (a === "queue-jump") { const i = Number(actEl.dataset.index); if (state.queue[i]) loadTrack(state.queue[i], true); return; }
     if (a === "queue-remove") {
       const i = Number(actEl.dataset.index);
@@ -661,7 +884,11 @@ document.addEventListener("click", (e) => {
     }
     if (a === "close-modal") { closeModal(); return; }
   }
-  if (navEl) { navigate(navEl.dataset.nav, {}); return; }
+  if (navEl) {
+    if (navEl.tagName === "A") e.preventDefault();
+    navigate(navEl.dataset.nav, {});
+    return;
+  }
   if (e.target.classList && e.target.classList.contains("modal-backdrop")) closeModal();
 });
 
@@ -726,7 +953,7 @@ document.addEventListener("submit", async (e) => {
       navigate("track", { id: d.track.id });
     } catch (err) {
       errEl.textContent = err.message;
-      btn.disabled = false; btn.textContent = "Publish track";
+      btn.disabled = false; btn.textContent = "Publish";
     }
   }
 });
@@ -755,6 +982,7 @@ $("#queue-btn").addEventListener("click", (e) => {
   e.currentTarget.classList.toggle("is-on", !q.hidden);
   if (!q.hidden) renderQueue();
 });
+$("#queue-close").addEventListener("click", () => { $("#queue-drawer").hidden = true; $("#queue-btn").classList.remove("is-on"); });
 $("#queue-clear").addEventListener("click", () => {
   state.queue = state.currentId ? [state.currentId] : [];
   state.qIndex = state.currentId ? 0 : -1;
@@ -784,10 +1012,12 @@ audio.addEventListener("loadedmetadata", () => {
   if (t && !t.duration_sec && audio.duration) t.duration_sec = Math.floor(audio.duration);
 });
 audio.addEventListener("timeupdate", () => {
-  if (state.scrubbing || !audio.duration) return;
-  seek.value = Math.floor((audio.currentTime / audio.duration) * seek.max);
-  paintRange(seek);
-  $("#time-cur").textContent = fmtTime(audio.currentTime);
+  if (!state.scrubbing && audio.duration) {
+    seek.value = Math.floor((audio.currentTime / audio.duration) * seek.max);
+    paintRange(seek);
+    $("#time-cur").textContent = fmtTime(audio.currentTime);
+  }
+  highlightLyrics();
 });
 audio.volume = 0.8;
 paintRange($("#volume"));
@@ -804,6 +1034,8 @@ $("#search-input").addEventListener("input", (e) => {
 });
 $("#new-playlist-btn").addEventListener("click", () => createPlaylistModal(null));
 $("#menu-btn").addEventListener("click", () => document.body.classList.toggle("menu-open"));
+$("#back-btn").addEventListener("click", () => window.history.back());
+$("#fwd-btn").addEventListener("click", () => window.history.forward());
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { closeModal(); $("#queue-drawer").hidden = true; $("#lyrics-panel").hidden = true; return; }
   const tag = (e.target.tagName || "").toLowerCase();
