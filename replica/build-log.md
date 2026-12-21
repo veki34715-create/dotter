@@ -43,3 +43,20 @@ white-accent player bar. Cover art is now generated abstract SVG per item
 play -> queue -> player, lyrics and queue drawer all pass with zero JS
 errors. Tokens updated to the black/charcoal system (contrast: 13 pairs,
 0 AA failures).
+
+## UI overhaul v3 (2026-12-21, user-directed exact replication)
+
+User rejected the v2 dark shell and directed an exact replication of the
+leading music service's interface. Frontend rebuilt light: grey sidebar
+(dotter badge, sidebar search, Listen Now / Browse / Radio, Library
+sections Recently Added / Artists / Albums / Songs / Liked Songs,
+Playlists), editorial hero cards on Listen Now, artwork-thumbnail song
+rows, circular artist cards, plain artwork-left album/playlist/song
+headers with red Play + grey Shuffle pills, banner artist header,
+two-column Top Songs, white mini-player with red progress hairline,
+light queue rail and full-screen lyrics. Accent changed to accessible
+music-app red #D70015 (see brand.md amendment); name/logo/copy/content
+remain dotter's own. jsdom DOM test: editorial cards, shelves, play ->
+queue, lyrics, track/artist/album pages, Browse, Radio stations and
+Library tabs (incl. sidebar highlighting) all render/interact, zero JS
+errors.

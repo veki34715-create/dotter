@@ -72,3 +72,13 @@ Rewritten common strings (fresh words, none borrowed): hero "Hear everything. Up
 must exit 0 before any launch. Planning files under `replica/` are where the
 originals' names legitimately belong (recon), so the sweep skips that folder
 by design; everything shipped (app code, README, listing) must be clean.
+
+## Amendment: palette direction changed by user (2026-12-21)
+
+The user directed twice that the UI should replicate a specific leading
+music service's interface exactly, superseding the v1/v2 violet palette.
+dotter's accent is now the accessible music-app red `#D70015` (with
+`#FA243C` reserved for large fills such as progress/equaliser bars), on the
+white/grey/black system in `replica/design/tokens.json`. The name, logo
+mark, copy and content remain dotter's own; the other services' colours
+(and all three names/domains in shipped code) remain on the sweep list.

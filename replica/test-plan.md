@@ -45,3 +45,11 @@ none): greeting home renders (6 wide cards, 23 shelf cards, 6 genre tiles,
 track/artist heroes, search top-result, charts (8 rows), library tabs,
 lyrics panel (4 lines) and queue drawer all render; zero JS errors after
 hardening `audio.play()` for environments where it returns undefined.
+
+## UI v3 regression (2026-12-21)
+
+jsdom (fetch injected): Listen Now renders 4 editorial cards + shelves +
+Top Songs thumbnail rows; play fills player/queue; lyrics opens (4
+lines); track page Play pill + comments; artist banner; Browse tiles;
+Radio stations; Library Albums tab (sidebar + chip active states);
+album page numbered no-thumbnail rows with Play pill. Zero JS errors.
